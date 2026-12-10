@@ -7,33 +7,34 @@
 <style>
   /* Panneau à placer à côté du jeu K.O. LIVE (source Lien, 600 x 1080) */
   html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:"Arial Black",Impact,sans-serif;color:#fff}
+  .stage{position:absolute;left:50%;top:50%;width:600px;height:1080px;transform-origin:center}
   .panel{position:absolute;inset:14px;border-radius:28px;background:linear-gradient(180deg,rgba(40,24,64,.92),rgba(8,8,20,.92));
     border:4px solid #ffd400;box-shadow:0 0 30px rgba(255,212,0,.35);display:flex;flex-direction:column;padding:18px 18px 14px;box-sizing:border-box;gap:12px}
-  h1{margin:0;text-align:center;font-size:clamp(28px,6.2vh,64px);color:#ffd400;-webkit-text-stroke:2px #000;letter-spacing:1px;line-height:1}
-  .sub{text-align:center;font-size:clamp(14px,2.4vh,24px);color:#fff;opacity:.9}
+  h1{margin:0;text-align:center;font-size:64px;color:#ffd400;-webkit-text-stroke:2px #000;letter-spacing:1px;line-height:1}
+  .sub{text-align:center;font-size:24px;color:#fff;opacity:.9}
   .camps{display:flex;gap:10px}
-  .camp{flex:1;border-radius:16px;padding:10px 6px;text-align:center;font-size:clamp(14px,2.5vh,26px);-webkit-text-stroke:1px #000}
-  .camp b{display:block;font-size:clamp(20px,3.6vh,38px)}
+  .camp{flex:1;border-radius:16px;padding:10px 6px;text-align:center;font-size:26px;-webkit-text-stroke:1px #000}
+  .camp b{display:block;font-size:38px}
   .rouge{background:#ff3b4e}.bleu{background:#2f8cff}
   .list{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
   .row{flex:1;display:flex;align-items:center;gap:14px;border-radius:18px;padding:8px 14px;background:rgba(255,255,255,.07);border:3px solid transparent;transition:transform .3s,border-color .3s,background .3s;min-height:0}
   .row.on{transform:scale(1.03);border-color:#ffd400;background:rgba(255,212,0,.16)}
   .row.flash{animation:flash .9s}
   @keyframes flash{0%{background:rgba(255,255,255,.7)}100%{background:rgba(255,212,0,.16)}}
-  .ico{width:clamp(54px,9.5vh,100px);height:clamp(54px,9.5vh,100px);flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3,#0000 60%),#0006;
-    display:grid;place-items:center;font-size:clamp(30px,5.6vh,58px);position:relative}
+  .ico{width:100px;height:100px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3,#0000 60%),#0006;
+    display:grid;place-items:center;font-size:58px;position:relative}
   .ico img{width:88%;height:88%;object-fit:contain}
   .ico .glove{position:absolute;right:-10px;bottom:-8px;font-size:.55em}
   .txt{min-width:0}
-  .gift{font-size:clamp(15px,2.6vh,28px);color:#ffd400;-webkit-text-stroke:1px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .eff{font-size:clamp(14px,2.3vh,24px);line-height:1.15}
-  .coins{font-family:Arial,sans-serif;font-weight:700;color:#fff;-webkit-text-stroke:0;font-size:clamp(11px,1.7vh,17px);opacity:.75}
-  .last{border-radius:16px;background:#000a;padding:10px 12px;font-size:clamp(13px,2.1vh,22px);text-align:center;min-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gift{font-size:28px;color:#ffd400;-webkit-text-stroke:1px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .eff{font-size:24px;line-height:1.15}
+  .coins{font-family:Arial,sans-serif;font-weight:700;color:#fff;-webkit-text-stroke:0;font-size:17px;opacity:.75}
+  .last{border-radius:16px;background:#000a;padding:10px 12px;font-size:22px;text-align:center;min-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .last span{color:#ffd400}
 </style>
 </head>
 <body>
-<div class="panel">
+<div class="stage" id="stage"><div class="panel">
   <h1>COMMENT JOUER</h1>
   <div class="sub">Tes cadeaux font frapper ton boxeur !</div>
   <div class="camps">
@@ -42,9 +43,12 @@
   </div>
   <div class="list" id="list"></div>
   <div class="last" id="last">🥊 Envoie un cadeau pour lancer le combat !</div>
-</div>
+</div></div>
 <script>
 {
+  const stage=document.getElementById('stage');
+  const fit=()=>{ const k=Math.min(innerWidth/600,innerHeight/1080); stage.style.transform=`translate(-50%,-50%) scale(${k})`; };
+  addEventListener('resize',fit); fit();
   // Mêmes cadeaux que dans le jeu (index.html). Les images se mettent à jour toutes seules quand le cadeau est reçu en live.
   const ROWS=[
     {k:'join',  names:['LIVE FEST 26','LIVE Fest 26'], ico:'🎟️', gift:'LIVE FEST 26', coins:'1 pièce', eff:'Tu montes sur le ring : ta photo dans le casque !'},
