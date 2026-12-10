@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>K.O. LIVE – Boxe interactive TikTok</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{height:100vh;max-width:100vw;aspect-ratio:9/16;object-fit:contain}
+  #status{position:fixed;left:6px;bottom:4px;font:12px sans-serif;color:#fff;background:#0008;padding:2px 6px;border-radius:4px}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<div id="status">…</div>
+<script>
+/* =====================================================================
+   K.O. LIVE — jeu de boxe interactif pour TikTok LIVE (via TikFinity)
+   ---------------------------------------------------------------------
+   RÉGLAGES : modifiez ce bloc, ou passez-les dans l'URL
+   ex : ko-live-boxe.html?round=90&hp=2000&rouge=SAM&bleu=CHAT&demo=1
+   ===================================================================== */
+const P = new URLSearchParams(location.search);
+const CONFIG = {
+  wsUrl:      P.get('ws')    || 'ws://localhost:21213/', // WebSocket TikFinity
+  hp:         +P.get('hp')    || 1500,   // points de vie par boxeur et par round
+  roundSec:   +P.get('round') || 120,    // durée d'un round (secondes)
+  roundsToWin:+P.get('win')   || 2,      // rounds à gagner pour remporter le match
+  redName:    P.get('rouge') || 'ÉQUIPE ROUGE',
+  blueName:   P.get('bleu')  || 'ÉQUIPE BLEUE',
+  likesPerJab: 100,                      // nb de likes = 1 jab gratuit
+  rageThreshold: 0.30,                   // sous 30 % de vie → REMONTADA (dégâts x1.5)
+  rageMult: 1.5,
+  comboWindowMs: 4000,                   // cadeaux enchaînés dans ce délai = combo
+  // Mots du chat pour choisir son équipe (en minuscules)
+  redWords:  ['rouge','red','1','r','🔴','❤️'],
+  blueWords: ['bleu','blue','2','b','🔵','💙'],
+  // Cadeaux qui choisissent automatiquement une équipe (optionnel)
+  redGifts:  [],
+  blueGifts: [],
+  // ACTIONS SPÉCIALES (reprises de ta config Arena). Noms FR et EN, majuscules ignorées.
+  joinGifts:  ['LIVE FEST','Fest'],   // cadeau LIVE FEST (1 pièce) = monte sur le ring. Le plus gros donateur peut aussi reprendre la place
+  healGifts:  ['Cornet de crème glacée','Ice Cream Cone','Envoie-moi un cœur','Heart Me'], // soigne ton boxeur
+  powerGifts: ['Cœur avec les doigts','Finger Heart'],               // coup surpuissant
+  powerMult: 4,        // dégâts du coup surpuissant (x4 par rapport à un coup normal)
+  healMult:  2,        // soin = 2x les dégâts qu'aurait fait le cadeau
+  demo: P.get('demo') === '1',
+};
+
+/* ------------------------------ AUDIO ------------------------------ */
+let AC = null;
+function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } return AC; }
+addEventListener('pointerdown',()=>audio()&&AC.resume());
+function sfxPunch(power){ const a=audio(); if(!a) return; const t=a.currentTime;
+  const len=0.12+power*0.15, buf=a.createBuffer(1,a.sampleRate*len,a.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  const n=a.createBufferSource(); n.buffer=buf; const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900+power*1500;
+  const g=a.createGain(); g.gain.value=0.5+power*0.4; n.connect(f).connect(g).connect(a.destination); n.start(t);
+  const o=a.createOscillator(); o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(40,t+0.2+power*0.2);
+  const og=a.createGain(); og.gain.setValueAtTime(0.6+power*0.4,t); og.gain.exponentialRampToValueAtTime(0.001,t+0.3+power*0.3);
+  o.connect(og).connect(a.destination); o.start(t); o.stop(t+0.7);
+}
+function sfxBell(times=1){ const a=audio(); if(!a) return;
+  for(let k=0;k<times;k++){ const t=a.currentTime+k*0.35;
+    [1,2.76,5.4].forEach((m,i)=>{ const o=a.createOscillator(); o.frequency.value=620*m; const g=a.createGain();
+      g.gain.setValueAtTime(0.25/(i+1),t); g.gain.exponentialRampToValueAtTime(0.001,t+1.6); o.connect(g).connect(a.destination); o.start(t); o.stop(t+1.7); }); }
+}
+function sfxCheer(){ const a=audio(); if(!a) return; const t=a.currentTime, len=2;
+  const buf=a.createBuffer(1,a.sampleRate*len,a.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<d.length;i++){ const env=Math.sin(Math.PI*i/d.length); d[i]=(Math.random()*2-1)*env*0.35; }
+  const n=a.createBufferSource(); n.buffer=buf; const f=a.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1200; f.Q.value=0.6;
+  n.connect(f).connect(a.destination); n.start(t);
+}
+
+/* ------------------------------ ÉTAT ------------------------------ */
+const cv=document.getElementById('c'), ctx=cv.getContext('2d'), W=1080, H=1920;
+const statusEl=document.getElementById('status');
+const teamOf=new Map();            // uniqueId -> 'red' | 'blue'
+const avatars=new Map();           // url -> Image
+const streaks=new Map();           // clé streak -> dernier repeatCount
+function mkTeam(side,name,color,dark){ return {side,name,color,dark,hp:CONFIG.hp,rounds:0,likes:0,likeBuf:0,
+  combo:0,lastHit:0,members:new Set(),gifters:new Map(),roundDmg:0}; }
+const T={ red:mkTeam('red',CONFIG.redName,'#ff3b4e','#8a0f1c'), blue:mkTeam('blue',CONFIG.blueName,'#2f8cff','#0b3a80') };
+const boxers={
+  red :{x:330,dir:1, heal:0,punch:0,kind:0,hand:0,hit:0,ko:0,bob:Math.random()*6},
+  blue:{x:750,dir:-1,heal:0,punch:0,kind:0,hand:0,hit:0,ko:0,bob:Math.random()*6},
+};
+let round=1, timeLeft=CONFIG.roundSec, phase='intro', phaseT=3, shake=0, flash=0, banner=null;
+const floaters=[], feed=[], particles=[];
+const other=s=>s==='red'?'blue':'red';
+
+/* --------------------------- LOGIQUE JEU --------------------------- */
+function pickTeam(user, hint){
+  if(hint) { setTeam(user,hint); return hint; }
+  if(teamOf.has(user)) return teamOf.get(user);
+  // auto : rejoint l'équipe qui a le moins de membres (équilibre le combat)
+  const s = T.red.members.size<=T.blue.members.size ? 'red':'blue';
+  setTeam(user,s); return s;
+}
+function setTeam(user,s){ const old=teamOf.get(user); if(old===s) return; if(old) T[old].members.delete(user); teamOf.set(user,s); T[s].members.add(user); }
+
+function punchKind(coins){ // 0 jab, 1 crochet, 2 uppercut, 3 méga
+  return coins>=1000?3: coins>=100?2: coins>=10?1:0; }
+const KIND_NAMES=['JAB','CROCHET','UPPERCUT','MÉGA K.O.'];
+
+function attack(side, coins, user, label, avatar, power){
+  if(phase!=='fight') { queueOrIgnore(side,coins,user,label,avatar,power); return; }
+  const me=T[side], foe=T[other(side)], now=performance.now();
+  // combo
+  me.combo = (now-me.lastHit<CONFIG.comboWindowMs) ? me.combo+1 : 1; me.lastHit=now;
+  const comboMult = 1+Math.min(me.combo-1,10)*0.1;                // jusqu'à x2
+  const rage = me.hp/CONFIG.hp < CONFIG.rageThreshold ? CONFIG.rageMult : 1;
+  const base = 6+14*Math.sqrt(Math.max(coins,0.3));
+  const dmg = Math.round(base*comboMult*rage*(power?CONFIG.powerMult:1));
+  foe.hp=Math.max(0,foe.hp-dmg); me.roundDmg+=dmg;
+  if(user){ const g=me.gifters.get(user)||{coins:0,avatar}; g.coins+=coins; if(avatar) g.avatar=avatar; me.gifters.set(user,g); }
+  const k=power?3:punchKind(coins), b=boxers[side], fb=boxers[other(side)];
+  b.punch=1; b.kind=k; b.hand^=1; fb.hit=1;
+  shake=Math.max(shake,[4,10,18,34][k]); if(k===3) flash=1;
+  sfxPunch(k/3);
+  const hx=(b.x+fb.x)/2+fb.dir*-40;
+  floaters.push({x:fb.x+(Math.random()*80-40), y:820, t:0, text:'-'+dmg, size:[60,76,96,130][k], color:k===3?'#ffd400':'#fff'});
+  if(k>=1) floaters.push({x:W/2,y:560,t:0,text:(power?'SURPUISSANT !':KIND_NAMES[k])+(me.combo>1?'  x'+me.combo:''),size:[0,60,72,84][k],color:me.color,stroke:true});
+  for(let i=0;i<8+k*12;i++) particles.push({x:hx,y:820+Math.random()*80-40,vx:(Math.random()-.5)*(12+k*8),vy:(Math.random()-.8)*(10+k*6),t:0,c:k===3?'#ffd400':'#fff'});
+  if(label) pushFeed(side,label,avatar);
+  if(foe.hp<=0) endRound(side,true);
+}
+function heal(side, coins, user, label, avatar){
+  if(phase!=='fight') { if((phase==='intro'||phase==='break')&&pending.length<40) pending.push(['heal',side,coins,user,label,avatar]); return; }
+  const me=T[side], amt=Math.round((6+14*Math.sqrt(Math.max(coins,0.3)))*CONFIG.healMult);
+  me.hp=Math.min(CONFIG.hp,me.hp+amt);
+  if(user){ const g=me.gifters.get(user)||{coins:0,avatar}; g.coins+=coins; if(avatar) g.avatar=avatar; me.gifters.set(user,g); }
+  const b=boxers[side]; b.heal=1;
+  floaters.push({x:b.x,y:760,t:0,text:'+'+amt+' PV',size:80,color:'#3dff7a'});
+  for(let i=0;i<18;i++) particles.push({x:b.x+(Math.random()-.5)*160,y:900+Math.random()*120,vx:(Math.random()-.5)*3,vy:-4-Math.random()*6,t:0,c:'#3dff7a'});
+  if(label) pushFeed(side,label,avatar);
+}
+function checkTop(side,u,av){
+  // le plus gros donateur de l'équipe devient le boxeur (sa photo dans le casque)
+  let top=null; for(const [id,g] of T[side].gifters) if(!top||g.coins>top[1].coins) top=[id,g];
+  if(top&&top[0]===u.id&&(!T[side].fighter||T[side].fighter.id!==u.id)) joinRing(side,u,av);
+}
+function joinRing(side,u,av){
+  T[side].fighter={name:u.name,avatar:av,id:u.id};
+  pushFeed(side,'🥊 '+u.name+' MONTE SUR LE RING !',av);
+  floaters.push({x:boxers[side].x,y:600,t:0,text:u.name.slice(0,14),size:56,color:T[side].color});
+  banner={t:0,big:'🥊 '+u.name.slice(0,12),small:'monte sur le ring pour '+T[side].name,color:T[side].color,short:true};
+  sfxBell(1);
+}
+const pending=[];
+function queueOrIgnore(...a){ if((phase==='intro'||phase==='break')&&pending.length<40) pending.push(a); }
+
+function pushFeed(side,text,avatar){ feed.unshift({side,text,avatar,t:0}); if(feed.length>6) feed.pop(); }
+
+function endRound(winner,ko){
+  phase='break'; phaseT=6; T[winner].rounds++;
+  boxers[other(winner)].ko = ko?0.001:0;
+  sfxBell(3); sfxCheer();
+  const champ = T[winner].rounds>=CONFIG.roundsToWin;
+  banner={t:0, big: ko?'K.O. !':'FIN DU ROUND', small:(champ?'🏆 '+T[winner].name+' GAGNE LE MATCH !':T[winner].name+' remporte le round '+round), color:T[winner].color};
+  if(champ){ phase='victory'; phaseT=12; banner.mvp=mvp(); }
+}
+function mvp(){ let best=null; for(const s of ['red','blue']) for(const [u,g] of T[s].gifters) if(!best||g.coins>best.coins) best={u,coins:g.coins,side:s,avatar:g.avatar}; return best; }
+function nextRound(full){
+  if(full){ round=1; T.red.rounds=T.blue.rounds=0; T.red.gifters.clear(); T.blue.gifters.clear(); }
+  else round++;
+  if(full){ T.red.fighter=T.blue.fighter=null; }
+  for(const s of ['red','blue']){ T[s].hp=CONFIG.hp; T[s].combo=0; T[s].roundDmg=0; boxers[s].ko=0; }
+  timeLeft=CONFIG.roundSec; phase='intro'; phaseT=3; banner=null;
+}
+function startFight(){ phase='fight'; sfxBell(1); banner={t:0,big:'FIGHT !',small:'ROUND '+round,color:'#ffd400',short:true};
+  while(pending.length){ const a=pending.shift(); if(a[0]==='heal') heal(...a.slice(1)); else attack(...a); } }
+
+/* ------------------------ ÉVÉNEMENTS TIKTOK ------------------------ */
+function loadAvatar(url){ if(!url) return null; if(!avatars.has(url)){ const im=new Image(); im.crossOrigin='anonymous'; im.src=url; avatars.set(url,im);} return avatars.get(url); }
+function userOf(d){ return { id:d.uniqueId||d.userId||d.nickname||'anonyme', name:d.nickname||d.uniqueId||'Anonyme',
+  avatar:d.profilePictureUrl||(d.userDetails&&d.userDetails.profilePictureUrls&&d.userDetails.profilePictureUrls[0])||null }; }
+
+function onGift(d){
+  const u=userOf(d), giftName=d.giftName||(d.giftDetails&&d.giftDetails.giftName)||'Cadeau';
+  const unit=+(d.diamondCount ?? (d.giftDetails&&d.giftDetails.diamondCount) ?? 1) || 1;
+  const rc=+(d.repeatCount||1);
+  // Cadeaux en série (Rose x10…) : TikTok envoie plusieurs événements ; on frappe à chaque nouvel incrément.
+  const key=u.id+'|'+(d.giftId||giftName)+'|'+(d.groupId||'');
+  let delta=rc;
+  if(d.giftType===1){ const prev=streaks.get(key)||0; delta=Math.max(0,rc-prev); streaks.set(key,d.repeatEnd?0:rc); if(d.repeatEnd) streaks.delete(key); }
+  if(delta<=0) return;
+  const is=list=>list.some(n=>giftName.toLowerCase().includes(n.toLowerCase()));
+  let hint=null; if(CONFIG.redGifts.includes(giftName)&&!teamOf.has(u.id)) hint='red'; if(CONFIG.blueGifts.includes(giftName)&&!teamOf.has(u.id)) hint='blue';
+  const hadTeam=teamOf.has(u.id), side=pickTeam(u.id,hint), av=loadAvatar(u.avatar);
+  setTimeout(()=>checkTop(side,u,av),2600);
+  const lbl=`${u.name} : ${giftName}${delta>1?' x'+delta:''}`;
+  if(is(CONFIG.joinGifts)){
+    // si l'équipe du viewer a déjà un boxeur, il prend sa place ; sinon il va dans l'équipe sans boxeur
+    let s=side; if(!hadTeam&&T[s].fighter&&!T[other(s)].fighter){ s=other(s); setTeam(u.id,s); }
+    joinRing(s,u,av); attack(s,unit*delta,u.id,null,av); return; }
+  if(is(CONFIG.healGifts)){ for(let i=0;i<Math.min(delta,10);i++) setTimeout(()=>heal(side,unit*delta/Math.min(delta,10),u.id,i===0?'💚 '+lbl:null,av),i*160); return; }
+  if(is(CONFIG.powerGifts)){ for(let i=0;i<Math.min(delta,10);i++) setTimeout(()=>attack(side,unit*delta/Math.min(delta,10),u.id,i===0?'💥 '+lbl:null,av,true),i*300); return; }
+  // petits cadeaux en série : une frappe par unité (max 15 animations), gros cadeaux : une seule grosse frappe
+  if(unit<10 && delta>1){ const n=Math.min(delta,15), per=unit*delta/n;
+    for(let i=0;i<n;i++) setTimeout(()=>attack(side,per,u.id,i===0?`${u.name} : ${giftName} x${delta}`:null,av),i*140); }
+  else attack(side,unit*delta,u.id,`${u.name} : ${giftName}${delta>1?' x'+delta:''}`,av);
+}
+function onLike(d){
+  const u=userOf(d), side=pickTeam(u.id), t=T[side], n=+(d.likeCount||1);
+  t.likes+=n; t.likeBuf+=n;
+  while(t.likeBuf>=CONFIG.likesPerJab){ t.likeBuf-=CONFIG.likesPerJab; attack(side,0.3,null,null,null); }
+}
+function onChat(d){
+  const u=userOf(d), msg=String(d.comment||'').trim().toLowerCase();
+  const first=msg.split(/\s+/)[0];
+  if(CONFIG.redWords.includes(first)){ setTeam(u.id,'red'); pushFeed('red',u.name+' rejoint '+T.red.name,loadAvatar(u.avatar)); }
+  else if(CONFIG.blueWords.includes(first)){ setTeam(u.id,'blue'); pushFeed('blue',u.name+' rejoint '+T.blue.name,loadAvatar(u.avatar)); }
+}
+function onFollow(d){ const u=userOf(d), s=pickTeam(u.id); T[s].hp=Math.min(CONFIG.hp,T[s].hp+25); pushFeed(s,u.name+' s’abonne : +25 PV ❤️',loadAvatar(u.avatar)); }
+function onShare(d){ const u=userOf(d), s=pickTeam(u.id); attack(s,1,null,u.name+' partage le live : JAB !',loadAvatar(u.avatar)); }
+
+function handle(msg){
+  let o; try{ o=typeof msg==='string'?JSON.parse(msg):msg; }catch(e){ return; }
+  const ev=(o.event||o.type||'').toLowerCase(), d=o.data||o;
+  if(ev==='gift') onGift(d); else if(ev==='like') onLike(d); else if(ev==='chat'||ev==='comment') onChat(d);
+  else if(ev==='follow') onFollow(d); else if(ev==='share') onShare(d);
+  else if(ev==='social'){ const t=String(d.displayType||d.label||''); if(t.includes('follow')) onFollow(d); else if(t.includes('share')) onShare(d); }
+}
+let ws, wsOk=false;
+function connect(){
+  try{ ws=new WebSocket(CONFIG.wsUrl); }catch(e){ setTimeout(connect,3000); return; }
+  ws.onopen=()=>{ wsOk=true; statusEl.textContent='🟢 TikFinity connecté'; setTimeout(()=>statusEl.style.display='none',4000); };
+  ws.onmessage=e=>handle(e.data);
+  ws.onclose=()=>{ wsOk=false; statusEl.style.display='block'; statusEl.textContent='🔴 TikFinity non connecté (nouvel essai…) — touches démo : Q W E R / U I O P, J K = LIVE FEST (monte sur le ring), H N = soin, G B = coup surpuissant'; setTimeout(connect,3000); };
+  ws.onerror=()=>{ try{ws.close();}catch(e){} };
+}
+connect();
+
+/* ------------------------- MODE DÉMO / TEST ------------------------- */
+const FAKE=['Lina','Yanis','Inès','Moha','Chloé','Rayan','Sarah','Nolan','Jade','Adam'];
+function fakeFace(n){ const c=document.createElement('canvas'); c.width=c.height=128; const x=c.getContext('2d');
+  x.fillStyle=`hsl(${[...n].reduce((a,ch)=>a+ch.charCodeAt(0),0)%360},60%,55%)`; x.fillRect(0,0,128,128);
+  x.fillStyle='#fff'; x.font='bold 70px sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(n[0],64,68); return c.toDataURL(); }
+function fakeGift(side,coins,name){ const user=FAKE[Math.random()*FAKE.length|0]+(side==='red'?'🔴':'🔵');
+  setTeam(user,side); handle({event:'gift',data:{uniqueId:user,nickname:user,giftName:name,diamondCount:coins,repeatCount:1,giftType:0}}); }
+addEventListener('keydown',e=>{ audio()&&AC.resume(); const k=e.key.toLowerCase();
+  const m={q:['red',1,'Rose'],w:['red',30,'Donut'],e:['red',199,'Soleil'],r:['red',1000,'Galaxie'],
+           u:['blue',1,'Rose'],i:['blue',30,'Donut'],o:['blue',199,'Soleil'],p:['blue',1000,'Galaxie']};
+  if(m[k]) fakeGift(...m[k]);
+  const sp={j:['red','LIVE FEST 26',1],k:['blue','LIVE FEST 26',1],h:['red','Ice Cream Cone',1],n:['blue','Heart Me',1],g:['red','Finger Heart',5],b:['blue','Finger Heart',5]};
+  if(sp[k]){ const [side,g,c]=sp[k], user=FAKE[Math.random()*FAKE.length|0]+(side==='red'?'🔴':'🔵'); setTeam(user,side);
+    handle({event:'gift',data:{uniqueId:user,nickname:user,giftName:g,diamondCount:c,repeatCount:1,giftType:0,profilePictureUrl:fakeFace(user)}}); }
+  if(k==='l'){ handle({event:'like',data:{uniqueId:'testeur',likeCount:50}}); }
+  if(k==='d'){ CONFIG.demo=!CONFIG.demo; }
+  if(k==='s'){ nextRound(true); }
+});
+setInterval(()=>{ if(!CONFIG.demo) return; const s=Math.random()<.5?'red':'blue', r=Math.random();
+  r<.7?fakeGift(s,1,'Rose'):r<.92?fakeGift(s,30,'Donut'):r<.99?fakeGift(s,199,'Soleil'):fakeGift(s,1000,'Galaxie'); },450);
+
+/* ----------------------------- DESSIN ----------------------------- */
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+function txt(s,x,y,size,color='#fff',align='center',stroke=true,weight=900){
+  ctx.font=`${weight} ${size}px "Arial Black", Impact, sans-serif`; ctx.textAlign=align; ctx.textBaseline='middle';
+  if(stroke){ ctx.lineWidth=size/6; ctx.strokeStyle='#000'; ctx.lineJoin='round'; ctx.strokeText(s,x,y); }
+  ctx.fillStyle=color; ctx.fillText(s,x,y); }
+function avatar(im,x,y,r,ring){ ctx.save(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.closePath();
+  ctx.fillStyle='#333'; ctx.fill(); if(im&&im.complete&&im.naturalWidth){ ctx.clip(); ctx.drawImage(im,x-r,y-r,r*2,r*2); }
+  ctx.restore(); ctx.lineWidth=5; ctx.strokeStyle=ring; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.stroke(); }
+
+function drawRing(){
+  // arène
+  const g=ctx.createRadialGradient(W/2,800,50,W/2,800,900); g.addColorStop(0,'rgba(60,40,90,.85)'); g.addColorStop(1,'rgba(5,5,15,.9)');
+  ctx.fillStyle=g; ctx.fillRect(0,330,W,900);
+  // projecteurs
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  for(const sx of [200,880]){ const lg=ctx.createLinearGradient(sx,330,W/2,1050); lg.addColorStop(0,'rgba(255,255,220,.18)'); lg.addColorStop(1,'rgba(255,255,220,0)');
+    ctx.fillStyle=lg; ctx.beginPath(); ctx.moveTo(sx-30,330); ctx.lineTo(sx+30,330); ctx.lineTo(W/2+260,1060); ctx.lineTo(W/2-260,1060); ctx.fill(); }
+  ctx.restore();
+  // tapis
+  ctx.fillStyle='#d9d2c3'; ctx.beginPath(); ctx.moveTo(60,1060); ctx.lineTo(W-60,1060); ctx.lineTo(W,1180); ctx.lineTo(0,1180); ctx.fill();
+  ctx.fillStyle='#1d1d2b'; ctx.fillRect(0,1180,W,50);
+  // poteaux + cordes
+  ctx.fillStyle=T.red.color; ctx.fillRect(40,640,28,450); ctx.fillStyle=T.blue.color; ctx.fillRect(W-68,640,28,450);
+  ['#fff','#ffd400','#fff'].forEach((c,i)=>{ ctx.strokeStyle=c; ctx.lineWidth=9; ctx.beginPath(); ctx.moveTo(54,690+i*95); ctx.quadraticCurveTo(W/2,705+i*95,W-54,690+i*95); ctx.stroke(); });
+}
+
+function drawBoxer(side,t){
+  const b=boxers[side], team=T[side], dir=b.dir;
+  const bob=Math.sin(t*5+b.bob)*8;
+  let x=b.x - dir*b.hit*40, y=870+bob;
+  ctx.save(); ctx.translate(x,y);
+  if(b.ko>0){ ctx.translate(0,150); ctx.rotate(-dir*Math.min(b.ko,1)*1.45); ctx.translate(0,-150); }
+  ctx.scale(dir,1);
+  const skin = side==='red'?'#e0a37c':'#c68a62';
+  // jambes
+  ctx.fillStyle=skin; rr(-50,80,34,110,14); ctx.fill(); rr(14,80,34,110,14); ctx.fill();
+  ctx.fillStyle='#111'; rr(-58,180,50,26,10); ctx.fill(); rr(8,180,50,26,10); ctx.fill();
+  // short
+  ctx.fillStyle=team.color; rr(-62,40,126,80,18); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillRect(-62,48,126,10);
+  // torse
+  ctx.fillStyle=skin; rr(-58,-120,116,170,40); ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.15)'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(0,-90); ctx.lineTo(0,-20); ctx.stroke();
+  // tête + casque (photo du viewer qui est monté sur le ring)
+  const fg=team.fighter, im=fg&&fg.avatar;
+  if(im&&im.complete&&im.naturalWidth){
+    ctx.fillStyle=team.dark; ctx.beginPath(); ctx.arc(10,-175,72,0,7); ctx.fill();
+    ctx.fillStyle=team.color; ctx.beginPath(); ctx.arc(10,-175,66,0,7); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(10,-175,54,0,7); ctx.clip(); ctx.translate(10,-175); ctx.scale(dir,1);
+    ctx.drawImage(im,-54,-54,108,108); ctx.restore();
+    ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(-20,-215,12,0,7); ctx.fill();
+    if(b.ko>0){ ctx.fillStyle='rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(10,-175,54,0,7); ctx.fill(); }
+  } else {
+    ctx.fillStyle=skin; ctx.beginPath(); ctx.arc(10,-170,52,0,7); ctx.fill();
+    ctx.fillStyle=team.color; ctx.beginPath(); ctx.arc(10,-178,56,Math.PI*1.02,Math.PI*2.05); ctx.fill(); rr(-46,-200,30,70,12); ctx.fill();
+    ctx.fillStyle='#111';
+    if(b.ko>0){ ctx.font='bold 26px sans-serif'; ctx.fillText('x',30,-172); ctx.fillText('x',52,-172); }
+    else { ctx.beginPath(); ctx.arc(34,-172,6,0,7); ctx.arc(54,-172,6,0,7); ctx.fill(); }
+    ctx.fillStyle='#fff'; rr(34,-148,24,8,4); ctx.fill(); // protège-dents
+  }
+  if(b.hit>0){ ctx.globalAlpha=b.hit*0.6; ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(10,-172,60,0,7); ctx.fill(); ctx.globalAlpha=1; }
+  if(b.heal>0){ ctx.globalAlpha=b.heal*0.5; ctx.fillStyle='#3dff7a'; ctx.beginPath(); ctx.ellipse(0,-40,130,230,0,0,7); ctx.fill(); ctx.globalAlpha=1; }
+  // gants
+  const p=b.punch>0?Math.sin(b.punch*Math.PI):0, ext=p*[120,150,130,190][b.kind], up=b.kind===2||b.kind===3?p*70:0;
+  const glove=(gx,gy,front)=>{ ctx.fillStyle=team.dark; ctx.beginPath(); ctx.arc(gx,gy,front?46:42,0,7); ctx.fill();
+    ctx.fillStyle=team.color; ctx.beginPath(); ctx.arc(gx+4,gy-4,front?40:36,0,7); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(gx+12,gy-16,12,0,7); ctx.fill(); };
+  const backPunch=b.hand===1, frontPunch=b.hand===0;
+  // bras arrière
+  ctx.strokeStyle=skin; ctx.lineWidth=30; ctx.lineCap='round';
+  const bx=40+(backPunch?ext:0), byy=-130-(backPunch?up:0);
+  ctx.beginPath(); ctx.moveTo(-30,-80); ctx.lineTo(bx-20,byy+20); ctx.stroke(); glove(bx,byy,false);
+  const fx=80+(frontPunch?ext:0), fy=-100-(frontPunch?up:0);
+  ctx.beginPath(); ctx.moveTo(30,-80); ctx.lineTo(fx-20,fy+20); ctx.stroke(); glove(fx,fy,true);
+  ctx.restore();
+  // ombre
+  ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(b.x,1080,110,18,0,0,7); ctx.fill();
+  if(fg&&b.ko===0) txt(fg.name.length>14?fg.name.slice(0,13)+'…':fg.name,b.x,y-280,34,'#fff');
+}
+
+function drawHUD(t){
+  // titre
+  txt('K.O. LIVE',W/2,70,84,'#ffd400');
+  txt(phase==='fight'?`ROUND ${round}`:phase==='intro'?`ROUND ${round} – PRÊTS ?`:'', W/2,150,44,'#fff');
+  // chrono
+  const m=Math.floor(Math.max(timeLeft,0)/60), s=Math.floor(Math.max(timeLeft,0)%60);
+  const low=timeLeft<15&&phase==='fight';
+  rr(W/2-90,185,180,80,20); ctx.fillStyle=low&&(t%1<.5)?'#c00':'rgba(0,0,0,.7)'; ctx.fill();
+  txt(`${m}:${String(s).padStart(2,'0')}`,W/2,226,56,'#fff',undefined,false);
+  // barres de vie
+  for(const side of ['red','blue']){
+    const tm=T[side], left=side==='red', x=left?30:W/2+110, w=W/2-140, y=200;
+    txt(tm.name,left?x:x+w,y-14,34,tm.color,left?'left':'right');
+    rr(x,y+10,w,54,14); ctx.fillStyle='rgba(0,0,0,.75)'; ctx.fill();
+    const pct=tm.hp/CONFIG.hp, rage=pct<CONFIG.rageThreshold;
+    const fw=Math.max(0,(w-8)*pct);
+    rr(left?x+4:x+w-4-fw,y+14,fw,46,10); ctx.fillStyle=rage&&(t%0.5<0.25)?'#ffd400':tm.color; ctx.fill();
+    txt(Math.ceil(tm.hp)+' PV',left?x+16:x+w-16,y+38,28,'#fff',left?'left':'right');
+    // rounds gagnés
+    for(let i=0;i<CONFIG.roundsToWin;i++){ const cx=left?x+20+i*42:x+w-20-i*42; ctx.beginPath(); ctx.arc(cx,y+92,14,0,7);
+      ctx.fillStyle=i<tm.rounds?'#ffd400':'rgba(255,255,255,.2)'; ctx.fill(); ctx.lineWidth=3; ctx.strokeStyle='#000'; ctx.stroke(); }
+    if(rage&&phase==='fight') txt('🔥 REMONTADA x'+CONFIG.rageMult,left?x+w/2:x+w/2,y+130,34,'#ffd400');
+    // combo
+    if(tm.combo>1&&performance.now()-tm.lastHit<CONFIG.comboWindowMs){ const bx=left?250:W-250;
+      txt('COMBO x'+tm.combo,bx,1130,40+Math.min(tm.combo,10)*2,'#ffd400'); }
+  }
+  // VS
+  txt('VS',W/2,320,64,'#fff');
+}
+
+function drawBottom(t){
+  // comment jouer
+  const y0=1250;
+  rr(30,y0,W-60,250,26); ctx.fillStyle='rgba(0,0,0,.72)'; ctx.fill();
+  txt('ÉCRIS  « ROUGE »  ou  « BLEU »  POUR CHOISIR TON CAMP',W/2,y0+34,30,'#fff');
+  txt('🎟️ LIVE FEST = MONTE SUR LE RING   🍦❤️ = SOIN   🫰 = SURPUISSANT',W/2,y0+76,27,'#3dff7a','center',true,800);
+  const rows=[['🪙 1–9 pièces','JAB'],['🍩 10–99','CROCHET'],['☀️ 100–999','UPPERCUT'],['🌌 1000+','MÉGA K.O.']];
+  rows.forEach((r,i)=>{ const x=70+i*240; txt(r[0],x+90,y0+122,28,'#ffd400','center',true,700); txt(r[1],x+90,y0+162,30,['#fff','#7fe3ff','#ff9a3c','#ffd400'][i]); });
+  txt(`❤️ ${CONFIG.likesPerJab} likes = 1 jab   •   ➕ abonnement = +25 PV   •   enchaîne = COMBO`,W/2,y0+212,26,'#ddd','center',false,700);
+  // top donateurs
+  const y1=1530;
+  for(const side of ['red','blue']){ const tm=T[side], left=side==='red', x=left?30:W/2+10, w=W/2-40;
+    rr(x,y1,w,330,26); ctx.fillStyle='rgba(0,0,0,.72)'; ctx.fill(); ctx.lineWidth=5; ctx.strokeStyle=tm.color; ctx.stroke();
+    txt('TOP '+(left?'ROUGE':'BLEU'),x+w/2,y1+40,36,tm.color);
+    const top=[...tm.gifters].sort((a,b)=>b[1].coins-a[1].coins).slice(0,3);
+    if(!top.length) txt('Sois le 1er champion !',x+w/2,y1+170,28,'#aaa','center',false,700);
+    top.forEach(([u,g],i)=>{ const yy=y1+110+i*80; txt(['🥇','🥈','🥉'][i],x+40,yy,40,'#fff','center',false);
+      avatar(g.avatar,x+105,yy,30,tm.color);
+      txt(u.length>12?u.slice(0,11)+'…':u,x+150,yy,30,'#fff','left',true,800);
+      txt(Math.round(g.coins)+'',x+w-24,yy,30,'#ffd400','right'); });
+  }
+}
+
+function drawFeed(){
+  feed.forEach((f,i)=>{ const a=Math.max(0,1-Math.max(0,f.t-5)/1); if(a<=0) return; ctx.globalAlpha=a;
+    const y=400+i*62, left=f.side==='red'; ctx.font='800 28px Arial'; const w=Math.min(ctx.measureText(f.text).width+90,600);
+    const x=left?30:W-30-w; rr(x,y,w,52,26); ctx.fillStyle='rgba(0,0,0,.7)'; ctx.fill(); ctx.lineWidth=4; ctx.strokeStyle=T[f.side].color; ctx.stroke();
+    avatar(f.avatar,x+28,y+26,20,T[f.side].color);
+    ctx.save(); ctx.beginPath(); ctx.rect(x+54,y,w-64,52); ctx.clip(); txt(f.text,x+56,y+27,28,'#fff','left',false,800); ctx.restore();
+    ctx.globalAlpha=1; });
+}
+
+function drawBanner(){
+  if(!banner) return; const b=banner, s=Math.min(1,b.t*4), pulse=1+Math.sin(b.t*6)*0.04;
+  if(b.short&&b.t>1.6) return;
+  ctx.fillStyle=`rgba(0,0,0,${0.55*s})`; ctx.fillRect(0,b.mvp?520:560,W,b.mvp?420:300);
+  ctx.save(); ctx.translate(W/2,660); ctx.scale(s*pulse,s*pulse);
+  txt(b.big,0,0,170,b.color); txt(b.small,0,130,44,'#fff');
+  if(b.mvp){ txt('MVP DU MATCH',0,240,48,'#ffd400'); avatar(b.mvp.avatar,-180,330,46,T[b.mvp.side].color);
+    txt(b.mvp.u+'  •  '+Math.round(b.mvp.coins)+' pièces',30,330,42,'#fff'); }
+  ctx.restore();
+}
+
+/* ----------------------------- BOUCLE ----------------------------- */
+let last=performance.now(), clock=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now; clock+=dt;
+  // phases
+  if(phase==='fight'){ timeLeft-=dt; if(timeLeft<=0){ timeLeft=0; const w=T.red.hp===T.blue.hp?(T.red.roundDmg>=T.blue.roundDmg?'red':'blue'):(T.red.hp>T.blue.hp?'red':'blue'); endRound(w,false); } }
+  else { phaseT-=dt; if(phaseT<=0){ if(phase==='intro') startFight(); else if(phase==='break') nextRound(false); else if(phase==='victory') nextRound(true); } }
+  for(const s of ['red','blue']){ const b=boxers[s]; if(b.punch>0) b.punch=Math.max(0,b.punch-dt*5); if(b.hit>0) b.hit=Math.max(0,b.hit-dt*4); if(b.ko>0) b.ko=Math.min(1,b.ko+dt*2.5); if(b.heal>0) b.heal=Math.max(0,b.heal-dt*2); }
+  shake*=0.86; flash=Math.max(0,flash-dt*2.5); if(banner) banner.t+=dt;
+  feed.forEach(f=>f.t+=dt); while(feed.length&&feed[feed.length-1].t>6) feed.pop();
+
+  ctx.clearRect(0,0,W,H);
+  ctx.save(); ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  drawRing();
+  drawBoxer('red',clock); drawBoxer('blue',clock);
+  for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.t+=dt; p.x+=p.vx; p.y+=p.vy; p.vy+=0.6;
+    if(p.t>0.8){ particles.splice(i,1); continue; } ctx.globalAlpha=1-p.t/0.8; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,7,7); } ctx.globalAlpha=1;
+  for(let i=floaters.length-1;i>=0;i--){ const f=floaters[i]; f.t+=dt; if(f.t>1.2){ floaters.splice(i,1); continue; }
+    ctx.globalAlpha=1-Math.max(0,f.t-0.7)/0.5; txt(f.text,f.x,f.y-f.t*120,f.size*(1+Math.max(0,0.15-f.t)*3),f.color); ctx.globalAlpha=1; }
+  ctx.restore();
+  drawHUD(clock); drawFeed(); drawBottom(clock); drawBanner();
+  if(flash>0){ ctx.fillStyle=`rgba(255,240,180,${flash*0.6})`; ctx.fillRect(0,0,W,H); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
