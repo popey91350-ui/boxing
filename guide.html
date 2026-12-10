@@ -51,7 +51,7 @@
   addEventListener('resize',fit); fit();
   // Mêmes cadeaux que dans le jeu (index.html). Les images se mettent à jour toutes seules quand le cadeau est reçu en live.
   const ROWS=[
-    {k:'join',  names:['LIVE FEST 26','LIVE Fest 26'], ico:'🎟️', gift:'LIVE FEST 26', coins:'1 pièce', eff:'Tu montes sur le ring : ta photo dans le casque !', img:'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/b0b440049293eda3417b84fc38509f9e.png~tplv-obj.webp'},
+    {k:'join',  names:['LIVE FEST 26','LIVE Fest 26'], ico:'🎟️', gift:'LIVE FEST 26', coins:'1 pièce', eff:'Tu montes sur le ring : ta photo dans le casque !', img:'livefest.png'},
     {k:'power', names:['Explorateur FEST','FEST Explorer','Lunettes Fest','Fest Gear'], ico:'🥽', glove:true, gift:'Explorateur FEST', coins:'99 pièces',
        eff:'GANT ROUGE GÉANT : coup surpuissant x4 !', img:'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/bbc20119febe901ad92142bbeee58d20.png~tplv-obj.webp'},
     {k:'heal',  names:['Envoie-moi un cœur','Heart Me','Cœur du jour'], ico:'💌', gift:'Envoie-moi un cœur', coins:'1 pièce', eff:'Soigne ton boxeur (+PV)'},
@@ -63,7 +63,7 @@
   const list=document.getElementById('list');
   list.innerHTML=ROWS.map(r=>`<div class="row" id="r-${r.k}"><div class="ico" id="i-${r.k}"></div>
     <div class="txt"><div class="gift">${esc(r.gift)} <span class="coins">${esc(r.coins)}</span></div><div class="eff">${esc(r.eff)}</div></div></div>`).join('');
-  function setIcon(r){ const el=document.getElementById('i-'+r.k), src=saved[r.k]||r.img; el.textContent='';
+  function setIcon(r){ const el=document.getElementById('i-'+r.k), src=(r.k==='join'?r.img:saved[r.k])||r.img; el.textContent='';
     if(src){ const im=new Image(); im.src=src; im.onerror=()=>{ im.replaceWith(document.createTextNode(r.ico)); }; el.appendChild(im); } else el.textContent=r.ico;
     if(r.glove){ const g=document.createElement('span'); g.className='glove'; g.textContent='🥊'; el.appendChild(g); } }
   ROWS.forEach(setIcon);
@@ -79,7 +79,7 @@
     if(ev==='gift'){ const name=String(d.giftName||''), low=name.toLowerCase();
       const r=ROWS.find(r=>r.names.some(n=>low.includes(n.toLowerCase())));
       const pic=d.giftPictureUrl||(d.giftDetails&&d.giftDetails.giftImage&&d.giftDetails.giftImage.giftPictureUrl);
-      if(r&&pic&&saved[r.k]!==pic){ saved[r.k]=pic; try{localStorage.setItem('ko-guide-img',JSON.stringify(saved));}catch(e){} setIcon(r); }
+      if(r&&r.k!=='join'&&pic&&saved[r.k]!==pic){ saved[r.k]=pic; try{localStorage.setItem('ko-guide-img',JSON.stringify(saved));}catch(e){} setIcon(r); }
       const k=r?r.k:'hit', what={join:'monte sur le ring !',power:'lance le GANT GÉANT !',heal:'soigne son boxeur !',hit:'frappe avec '+esc(name)+' !'}[k];
       show(k,`<span>${who}</span> ${what}`); }
     else if(ev==='follow') show('like',`<span>${who}</span> s’abonne : +25 PV`);
