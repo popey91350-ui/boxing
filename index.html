@@ -42,7 +42,7 @@ const CONFIG = {
   // ACTIONS SPÉCIALES (reprises de ta config Arena). Noms FR et EN, majuscules ignorées.
   joinGifts:  ['LIVE FEST 26','LIVE Fest 26'],   // cadeau LIVE FEST (1 pièce) = monte sur le ring. Le plus gros donateur peut aussi reprendre la place
   healGifts:  ['Cornet de crème glacée','Ice Cream Cone','Envoie-moi un cœur','Heart Me'], // soigne ton boxeur
-  powerGifts: ['Lunettes Fest','Fest Gear','Lunettes du LIVE Fest'],               // coup surpuissant
+  powerGifts: ['Explorateur FEST','FEST Explorer','Lunettes Fest','Fest Gear'],               // coup surpuissant
   powerMult: 4,        // dégâts du coup surpuissant (x4 par rapport à un coup normal)
   healMult:  2,        // soin = 2x les dégâts qu'aurait fait le cadeau
   demo: P.get('demo') === '1',
@@ -245,7 +245,7 @@ addEventListener('keydown',e=>{ audio()&&AC.resume(); const k=e.key.toLowerCase(
   const m={q:['red',1,'Rose'],w:['red',30,'Donut'],e:['red',199,'Soleil'],r:['red',1000,'Galaxie'],
            u:['blue',1,'Rose'],i:['blue',30,'Donut'],o:['blue',199,'Soleil'],p:['blue',1000,'Galaxie']};
   if(m[k]) fakeGift(...m[k]);
-  const sp={j:['red','LIVE FEST 26',1],k:['blue','LIVE FEST 26',1],h:['red','Ice Cream Cone',1],n:['blue','Heart Me',1],g:['red','Lunettes Fest',99],b:['blue','Lunettes Fest',99]};
+  const sp={j:['red','LIVE FEST 26',1],k:['blue','LIVE FEST 26',1],h:['red','Ice Cream Cone',1],n:['blue','Heart Me',1],g:['red','Explorateur FEST',99],b:['blue','Explorateur FEST',99]};
   if(sp[k]){ const [side,g,c]=sp[k], user=FAKE[Math.random()*FAKE.length|0]+(side==='red'?'🔴':'🔵'); setTeam(user,side);
     handle({event:'gift',data:{uniqueId:user,nickname:user,giftName:g,diamondCount:c,repeatCount:1,giftType:0,profilePictureUrl:fakeFace(user)}}); }
   if(k==='l'){ handle({event:'like',data:{uniqueId:'testeur',likeCount:50}}); }
