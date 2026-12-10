@@ -40,9 +40,9 @@ const CONFIG = {
   redGifts:  [],
   blueGifts: [],
   // ACTIONS SPÉCIALES (reprises de ta config Arena). Noms FR et EN, majuscules ignorées.
-  joinGifts:  ['LIVE FEST','Fest'],   // cadeau LIVE FEST (1 pièce) = monte sur le ring. Le plus gros donateur peut aussi reprendre la place
+  joinGifts:  ['LIVE FEST 26','LIVE Fest 26'],   // cadeau LIVE FEST (1 pièce) = monte sur le ring. Le plus gros donateur peut aussi reprendre la place
   healGifts:  ['Cornet de crème glacée','Ice Cream Cone','Envoie-moi un cœur','Heart Me'], // soigne ton boxeur
-  powerGifts: ['Cœur avec les doigts','Finger Heart'],               // coup surpuissant
+  powerGifts: ['Lunettes Fest','Fest Gear','Lunettes du LIVE Fest'],               // coup surpuissant
   powerMult: 4,        // dégâts du coup surpuissant (x4 par rapport à un coup normal)
   healMult:  2,        // soin = 2x les dégâts qu'aurait fait le cadeau
   demo: P.get('demo') === '1',
@@ -87,7 +87,7 @@ const boxers={
   blue:{x:750,dir:-1,heal:0,punch:0,kind:0,hand:0,hit:0,ko:0,bob:Math.random()*6},
 };
 let round=1, timeLeft=CONFIG.roundSec, phase='intro', phaseT=3, shake=0, flash=0, banner=null;
-const floaters=[], feed=[], particles=[];
+const floaters=[], feed=[], particles=[], bigGloves=[];
 const other=s=>s==='red'?'blue':'red';
 
 /* --------------------------- LOGIQUE JEU --------------------------- */
@@ -117,6 +117,7 @@ function attack(side, coins, user, label, avatar, power){
   if(user){ const g=me.gifters.get(user)||{coins:0,avatar}; g.coins+=coins; if(avatar) g.avatar=avatar; me.gifters.set(user,g); }
   const k=power?3:punchKind(coins), b=boxers[side], fb=boxers[other(side)];
   b.punch=1; b.kind=k; b.hand^=1; fb.hit=1;
+  if(power) bigGloves.push({from:b.x-b.dir*200,to:fb.x-b.dir*40,dir:b.dir,t:0});
   shake=Math.max(shake,[4,10,18,34][k]); if(k===3) flash=1;
   sfxPunch(k/3);
   const hx=(b.x+fb.x)/2+fb.dir*-40;
@@ -191,12 +192,12 @@ function onGift(d){
   const hadTeam=teamOf.has(u.id), side=pickTeam(u.id,hint), av=loadAvatar(u.avatar);
   setTimeout(()=>checkTop(side,u,av),2600);
   const lbl=`${u.name} : ${giftName}${delta>1?' x'+delta:''}`;
+  if(is(CONFIG.powerGifts)){ for(let i=0;i<Math.min(delta,10);i++) setTimeout(()=>attack(side,unit*delta/Math.min(delta,10),u.id,i===0?'💥 '+lbl:null,av,true),i*300); return; }
   if(is(CONFIG.joinGifts)){
     // si l'équipe du viewer a déjà un boxeur, il prend sa place ; sinon il va dans l'équipe sans boxeur
     let s=side; if(!hadTeam&&T[s].fighter&&!T[other(s)].fighter){ s=other(s); setTeam(u.id,s); }
     joinRing(s,u,av); attack(s,unit*delta,u.id,null,av); return; }
   if(is(CONFIG.healGifts)){ for(let i=0;i<Math.min(delta,10);i++) setTimeout(()=>heal(side,unit*delta/Math.min(delta,10),u.id,i===0?'💚 '+lbl:null,av),i*160); return; }
-  if(is(CONFIG.powerGifts)){ for(let i=0;i<Math.min(delta,10);i++) setTimeout(()=>attack(side,unit*delta/Math.min(delta,10),u.id,i===0?'💥 '+lbl:null,av,true),i*300); return; }
   // petits cadeaux en série : une frappe par unité (max 15 animations), gros cadeaux : une seule grosse frappe
   if(unit<10 && delta>1){ const n=Math.min(delta,15), per=unit*delta/n;
     for(let i=0;i<n;i++) setTimeout(()=>attack(side,per,u.id,i===0?`${u.name} : ${giftName} x${delta}`:null,av),i*140); }
@@ -228,7 +229,7 @@ function connect(){
   try{ ws=new WebSocket(CONFIG.wsUrl); }catch(e){ setTimeout(connect,3000); return; }
   ws.onopen=()=>{ wsOk=true; statusEl.textContent='🟢 TikFinity connecté'; setTimeout(()=>statusEl.style.display='none',4000); };
   ws.onmessage=e=>handle(e.data);
-  ws.onclose=()=>{ wsOk=false; statusEl.style.display='block'; statusEl.textContent='🔴 TikFinity non connecté (nouvel essai…) — touches démo : Q W E R / U I O P, J K = LIVE FEST (monte sur le ring), H N = soin, G B = coup surpuissant'; setTimeout(connect,3000); };
+  ws.onclose=()=>{ wsOk=false; statusEl.style.display='block'; statusEl.textContent='🔴 TikFinity non connecté (nouvel essai…) — touches démo : Q W E R / U I O P, J K = LIVE FEST (monte sur le ring), H N = soin, G B = Lunettes Fest (gant géant)'; setTimeout(connect,3000); };
   ws.onerror=()=>{ try{ws.close();}catch(e){} };
 }
 connect();
@@ -244,7 +245,7 @@ addEventListener('keydown',e=>{ audio()&&AC.resume(); const k=e.key.toLowerCase(
   const m={q:['red',1,'Rose'],w:['red',30,'Donut'],e:['red',199,'Soleil'],r:['red',1000,'Galaxie'],
            u:['blue',1,'Rose'],i:['blue',30,'Donut'],o:['blue',199,'Soleil'],p:['blue',1000,'Galaxie']};
   if(m[k]) fakeGift(...m[k]);
-  const sp={j:['red','LIVE FEST 26',1],k:['blue','LIVE FEST 26',1],h:['red','Ice Cream Cone',1],n:['blue','Heart Me',1],g:['red','Finger Heart',5],b:['blue','Finger Heart',5]};
+  const sp={j:['red','LIVE FEST 26',1],k:['blue','LIVE FEST 26',1],h:['red','Ice Cream Cone',1],n:['blue','Heart Me',1],g:['red','Lunettes Fest',99],b:['blue','Lunettes Fest',99]};
   if(sp[k]){ const [side,g,c]=sp[k], user=FAKE[Math.random()*FAKE.length|0]+(side==='red'?'🔴':'🔵'); setTeam(user,side);
     handle({event:'gift',data:{uniqueId:user,nickname:user,giftName:g,diamondCount:c,repeatCount:1,giftType:0,profilePictureUrl:fakeFace(user)}}); }
   if(k==='l'){ handle({event:'like',data:{uniqueId:'testeur',likeCount:50}}); }
@@ -369,7 +370,7 @@ function drawBottom(t){
   const y0=1250;
   rr(30,y0,W-60,250,26); ctx.fillStyle='rgba(0,0,0,.72)'; ctx.fill();
   txt('ÉCRIS  « ROUGE »  ou  « BLEU »  POUR CHOISIR TON CAMP',W/2,y0+34,30,'#fff');
-  txt('🎟️ LIVE FEST = MONTE SUR LE RING   🍦❤️ = SOIN   🫰 = SURPUISSANT',W/2,y0+76,27,'#3dff7a','center',true,800);
+  txt('🎟️ LIVE FEST = SUR LE RING  •  🍦❤️ = SOIN  •  🥽 LUNETTES = 🥊 GÉANT',W/2,y0+76,26,'#3dff7a','center',true,800);
   const rows=[['🪙 1–9 pièces','JAB'],['🍩 10–99','CROCHET'],['☀️ 100–999','UPPERCUT'],['🌌 1000+','MÉGA K.O.']];
   rows.forEach((r,i)=>{ const x=70+i*240; txt(r[0],x+90,y0+122,28,'#ffd400','center',true,700); txt(r[1],x+90,y0+162,30,['#fff','#7fe3ff','#ff9a3c','#ffd400'][i]); });
   txt(`❤️ ${CONFIG.likesPerJab} likes = 1 jab   •   ➕ abonnement = +25 PV   •   enchaîne = COMBO`,W/2,y0+212,26,'#ddd','center',false,700);
@@ -387,6 +388,27 @@ function drawBottom(t){
   }
 }
 
+function drawBigGlove(g){
+  // gant rouge géant qui traverse le ring (coup surpuissant)
+  const p=Math.min(1,g.t/0.35), x=g.from+(g.to-g.from)*(p*p), y=800-Math.sin(p*Math.PI)*60;
+  const sc=1.4+p*0.8, a=g.t>0.55?Math.max(0,1-(g.t-0.55)/0.25):1;
+  ctx.save(); ctx.globalAlpha=a; ctx.translate(x,y); ctx.scale(g.dir*sc,sc);
+  // traînée
+  ctx.fillStyle='rgba(255,60,60,.25)'; for(let i=1;i<4;i++){ ctx.beginPath(); ctx.ellipse(-60*i,0,70-i*10,60-i*10,0,0,7); ctx.fill(); }
+  // manchette
+  ctx.fillStyle='#f4f4f4'; ctx.beginPath(); ctx.roundRect(-110,-42,60,84,14); ctx.fill();
+  ctx.fillStyle='#d8d8d8'; ctx.fillRect(-110,-8,60,16);
+  // gant
+  ctx.fillStyle='#8a0f1c'; ctx.beginPath(); ctx.ellipse(0,4,86,74,0,0,7); ctx.fill();
+  ctx.fillStyle='#e8202f'; ctx.beginPath(); ctx.ellipse(-4,-2,80,68,0,0,7); ctx.fill();
+  ctx.fillStyle='#ff4b57'; ctx.beginPath(); ctx.ellipse(18,-30,34,24,-0.4,0,7); ctx.fill(); // pouce
+  ctx.strokeStyle='#8a0f1c'; ctx.lineWidth=5; ctx.beginPath(); ctx.arc(30,10,40,-1.1,1.2); ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-20,-38,26,12,-0.3,0,7); ctx.fill();
+  ctx.restore();
+  if(g.t>0.33&&g.t<0.6){ // étoile d'impact
+    ctx.save(); ctx.translate(g.to+g.dir*60,790); ctx.rotate(g.t*3); ctx.fillStyle='#ffd400'; ctx.beginPath();
+    for(let i=0;i<20;i++){ const r=i%2?60:150*(1-(g.t-0.33)); ctx.lineTo(Math.cos(i*Math.PI/10)*r,Math.sin(i*Math.PI/10)*r); } ctx.fill(); ctx.restore(); }
+}
 function drawFeed(){
   feed.forEach((f,i)=>{ const a=Math.max(0,1-Math.max(0,f.t-5)/1); if(a<=0) return; ctx.globalAlpha=a;
     const y=400+i*62, left=f.side==='red'; ctx.font='800 28px Arial'; const w=Math.min(ctx.measureText(f.text).width+90,600);
@@ -422,6 +444,7 @@ function frame(now){
   ctx.save(); ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
   drawRing();
   drawBoxer('red',clock); drawBoxer('blue',clock);
+  for(let i=bigGloves.length-1;i>=0;i--){ const g=bigGloves[i]; g.t+=dt; if(g.t>0.8){ bigGloves.splice(i,1); continue; } drawBigGlove(g); }
   for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.t+=dt; p.x+=p.vx; p.y+=p.vy; p.vy+=0.6;
     if(p.t>0.8){ particles.splice(i,1); continue; } ctx.globalAlpha=1-p.t/0.8; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,7,7); } ctx.globalAlpha=1;
   for(let i=floaters.length-1;i>=0;i--){ const f=floaters[i]; f.t+=dt; if(f.t>1.2){ floaters.splice(i,1); continue; }
