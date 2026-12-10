@@ -41,7 +41,7 @@ const CONFIG = {
   blueGifts: [],
   // ACTIONS SPÉCIALES (reprises de ta config Arena). Noms FR et EN, majuscules ignorées.
   joinGifts:  ['LIVE FEST 26','LIVE Fest 26'],   // cadeau LIVE FEST (1 pièce) = monte sur le ring. Le plus gros donateur peut aussi reprendre la place
-  healGifts:  ['Cornet de crème glacée','Ice Cream Cone','Envoie-moi un cœur','Heart Me'], // soigne ton boxeur
+  healGifts:  ['Envoie-moi un cœur','Heart Me','Cœur du jour'], // soigne ton boxeur
   powerGifts: ['Explorateur FEST','FEST Explorer','Lunettes Fest','Fest Gear'],               // coup surpuissant
   powerMult: 4,        // dégâts du coup surpuissant (x4 par rapport à un coup normal)
   healMult:  2,        // soin = 2x les dégâts qu'aurait fait le cadeau
@@ -245,7 +245,7 @@ addEventListener('keydown',e=>{ audio()&&AC.resume(); const k=e.key.toLowerCase(
   const m={q:['red',1,'Rose'],w:['red',30,'Donut'],e:['red',199,'Soleil'],r:['red',1000,'Galaxie'],
            u:['blue',1,'Rose'],i:['blue',30,'Donut'],o:['blue',199,'Soleil'],p:['blue',1000,'Galaxie']};
   if(m[k]) fakeGift(...m[k]);
-  const sp={j:['red','LIVE FEST 26',1],k:['blue','LIVE FEST 26',1],h:['red','Ice Cream Cone',1],n:['blue','Heart Me',1],g:['red','Explorateur FEST',99],b:['blue','Explorateur FEST',99]};
+  const sp={j:['red','LIVE FEST 26',1],k:['blue','LIVE FEST 26',1],h:['red','Heart Me',1],n:['blue','Heart Me',1],g:['red','Explorateur FEST',99],b:['blue','Explorateur FEST',99]};
   if(sp[k]){ const [side,g,c]=sp[k], user=FAKE[Math.random()*FAKE.length|0]+(side==='red'?'🔴':'🔵'); setTeam(user,side);
     handle({event:'gift',data:{uniqueId:user,nickname:user,giftName:g,diamondCount:c,repeatCount:1,giftType:0,profilePictureUrl:fakeFace(user)}}); }
   if(k==='l'){ handle({event:'like',data:{uniqueId:'testeur',likeCount:50}}); }
@@ -370,7 +370,7 @@ function drawBottom(t){
   const y0=1250;
   rr(30,y0,W-60,250,26); ctx.fillStyle='rgba(0,0,0,.72)'; ctx.fill();
   txt('ÉCRIS  « ROUGE »  ou  « BLEU »  POUR CHOISIR TON CAMP',W/2,y0+34,30,'#fff');
-  txt('🎟️ LIVE FEST = SUR LE RING  •  🍦❤️ = SOIN  •  🥽 LUNETTES = 🥊 GÉANT',W/2,y0+76,26,'#3dff7a','center',true,800);
+  txt('🎟️ LIVE FEST = SUR LE RING  •  ❤️ = SOIN  •  🥽 LUNETTES = 🥊 GÉANT',W/2,y0+76,26,'#3dff7a','center',true,800);
   const rows=[['🪙 1–9 pièces','JAB'],['🍩 10–99','CROCHET'],['☀️ 100–999','UPPERCUT'],['🌌 1000+','MÉGA K.O.']];
   rows.forEach((r,i)=>{ const x=70+i*240; txt(r[0],x+90,y0+122,28,'#ffd400','center',true,700); txt(r[1],x+90,y0+162,30,['#fff','#7fe3ff','#ff9a3c','#ffd400'][i]); });
   txt(`❤️ ${CONFIG.likesPerJab} likes = 1 jab   •   ➕ abonnement = +25 PV   •   enchaîne = COMBO`,W/2,y0+212,26,'#ddd','center',false,700);
