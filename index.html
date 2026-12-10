@@ -117,6 +117,7 @@ function attack(side, coins, user, label, avatar, power){
   if(user){ const g=me.gifters.get(user)||{coins:0,avatar}; g.coins+=coins; if(avatar) g.avatar=avatar; me.gifters.set(user,g); }
   const k=power?3:punchKind(coins), b=boxers[side], fb=boxers[other(side)];
   b.punch=1; b.kind=k; b.hand^=1; fb.hit=1;
+  emit({t:'hit',side,k,power:!!power,low:foe.hp/CONFIG.hp});
   if(power) bigGloves.push({from:b.x-b.dir*200,to:fb.x-b.dir*40,dir:b.dir,t:0});
   shake=Math.max(shake,[4,10,18,34][k]); if(k===3) flash=1;
   sfxPunch(k/3);
@@ -129,6 +130,7 @@ function attack(side, coins, user, label, avatar, power){
 }
 function heal(side, coins, user, label, avatar){
   if(phase!=='fight') { if((phase==='intro'||phase==='break')&&pending.length<40) pending.push(['heal',side,coins,user,label,avatar]); return; }
+  emit({t:'heal',side});
   const me=T[side], amt=Math.round((6+14*Math.sqrt(Math.max(coins,0.3)))*CONFIG.healMult);
   me.hp=Math.min(CONFIG.hp,me.hp+amt);
   if(user){ const g=me.gifters.get(user)||{coins:0,avatar}; g.coins+=coins; if(avatar) g.avatar=avatar; me.gifters.set(user,g); }
@@ -143,18 +145,23 @@ function checkTop(side,u,av){
   if(top&&top[0]===u.id&&(!T[side].fighter||T[side].fighter.id!==u.id)) joinRing(side,u,av);
 }
 function joinRing(side,u,av){
+  emit({t:'join',side});
   T[side].fighter={name:u.name,avatar:av,id:u.id};
   pushFeed(side,'🥊 '+u.name+' MONTE SUR LE RING !',av);
   floaters.push({x:boxers[side].x,y:600,t:0,text:u.name.slice(0,14),size:56,color:T[side].color});
   banner={t:0,big:'🥊 '+u.name.slice(0,12),small:'monte sur le ring pour '+T[side].name,color:T[side].color,short:true};
   sfxBell(1);
 }
+// diffuse le combat aux autres overlays (public en arrière-plan)
+let BC=null; try{ BC=new BroadcastChannel('ko-live'); }catch(e){}
+function emit(o){ try{ BC&&BC.postMessage(o); }catch(e){} try{ localStorage.setItem('ko-live-ev',JSON.stringify({...o,ts:Date.now()+Math.random()})); }catch(e){} }
 const pending=[];
 function queueOrIgnore(...a){ if((phase==='intro'||phase==='break')&&pending.length<40) pending.push(a); }
 
 function pushFeed(side,text,avatar){ feed.unshift({side,text,avatar,t:0}); if(feed.length>6) feed.pop(); }
 
 function endRound(winner,ko){
+  emit({t:ko?'ko':'round',side:winner,champ:T[winner].rounds+1>=CONFIG.roundsToWin});
   phase='break'; phaseT=6; T[winner].rounds++;
   boxers[other(winner)].ko = ko?0.001:0;
   sfxBell(3); sfxCheer();
@@ -170,7 +177,7 @@ function nextRound(full){
   for(const s of ['red','blue']){ T[s].hp=CONFIG.hp; T[s].combo=0; T[s].roundDmg=0; boxers[s].ko=0; }
   timeLeft=CONFIG.roundSec; phase='intro'; phaseT=3; banner=null;
 }
-function startFight(){ phase='fight'; sfxBell(1); banner={t:0,big:'FIGHT !',small:'ROUND '+round,color:'#ffd400',short:true};
+function startFight(){ emit({t:'fight'}); phase='fight'; sfxBell(1); banner={t:0,big:'FIGHT !',small:'ROUND '+round,color:'#ffd400',short:true};
   while(pending.length){ const a=pending.shift(); if(a[0]==='heal') heal(...a.slice(1)); else attack(...a); } }
 
 /* ------------------------ ÉVÉNEMENTS TIKTOK ------------------------ */
