@@ -1,11 +1,12 @@
 /* Voix des overlays : de vrais fichiers audio joués DANS la page,
    pour que TikTok LIVE Studio (source Lien) les capte comme les autres sons.
    - Phrases fixes : fichiers mp3 du dossier voix/ (pré-enregistrés).
-   - Pseudos : synthèse en ligne (fichier audio), et si elle ne répond pas, on passe sans bloquer.
+   - Pseudos : synthèse vocale intégrée à la page (meSpeak), donc aussi captée.
    Options d'URL lues ici :
      ?voix=0           aucune voix
      ?voix=navigateur  ancienne voix du navigateur (souvent muette dans LIVE Studio)
      ?pseudo=0         ne dit pas les pseudos (seulement les phrases fixes)
+     ?pseudo=google    essaie la voix Google en ligne pour les pseudos (sinon voix intégrée)
      ?vol=80           volume de la voix en %
      ?testvoix=1       dit une phrase test + un pseudo 3 s après le chargement (pour vérifier le son dans le live) */
 window.Voix = (() => {
@@ -38,23 +39,48 @@ window.Voix = (() => {
       setTimeout(ok, buf.duration / rate * 1000 + 400); });
   }
 
-  // pseudo prononcé : fichier audio généré en ligne, lu par un lecteur audio de la page
+  // pseudo prononcé : synthèse vocale DANS la page (meSpeak, hors ligne) → vrai son capté par LIVE Studio.
+  //   ?pseudo=google essaie d'abord la voix Google en ligne (plus naturelle, mais bloquée dans LIVE Studio chez sam).
   const clean = n => String(n || '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
   function etirer(nom) { const m = nom.match(/^(.*)([aeiouyàâéèêëîïôûù])([^aeiouyàâéèêëîïôûù]*)$/i); return m ? m[1] + m[2].repeat(4) + m[3] : nom; }
-  let onlineFails = 0;
-  function playName(nom, stretch) {
-    nom = clean(nom); if (!nom || !PSEUDO || onlineFails >= 3) return Promise.resolve();
-    const txt = (stretch ? etirer(nom) : nom) + ' !';
+  const MS = new URL('mespeak/', BASE.replace(/voix\/$/, '')).href;
+  let msReady = null;
+  function meSpeakReady() {
+    if (!msReady) msReady = new Promise(ok => {
+      const sc = document.createElement('script'); sc.src = MS + 'mespeak.js';
+      sc.onload = () => { try { meSpeak.loadConfig(MS + 'mespeak_config.json'); meSpeak.loadVoice(MS + 'fr.json', () => {});
+        const t0 = Date.now(), w = () => (meSpeak.isConfigLoaded() && meSpeak.isVoiceLoaded('fr')) ? ok(true) : Date.now() - t0 > 15000 ? ok(false) : setTimeout(w, 100); w(); } catch (e) { ok(false); } };
+      sc.onerror = () => ok(false); document.head.appendChild(sc); });
+    return msReady;
+  }
+  if (MODE === 'mp3' && PSEUDO) setTimeout(meSpeakReady, 500);
+  async function localName(txt) {
+    if (!(await meSpeakReady())) return;
+    const a = ctx(); if (!a) return;
+    let wav; try { wav = meSpeak.speak(txt, { rawdata: 'arraybuffer', voice: 'fr', speed: 135, pitch: 38, amplitude: 160, wordgap: 1 }); } catch (e) { return; }
+    if (!wav) return;
+    const buf = await new Promise(ok => { try { const r = a.decodeAudioData(wav, ok, () => ok(null)); if (r && r.catch) r.catch(() => ok(null)); } catch (e) { ok(null); } }); if (!buf) return;
+    return new Promise(ok => { const s = a.createBufferSource(); s.buffer = buf; s.connect(gain); s.onended = ok; s.start(); setTimeout(ok, buf.duration * 1000 + 400); });
+  }
+  let onlineFails = P.get('pseudo') === 'google' ? 0 : 99;
+  function onlineName(txt) {
+    if (onlineFails >= 2) return Promise.resolve(false);
     const url = 'https://translate.googleapis.com/translate_tts?ie=UTF-8&tl=fr&client=gtx&q=' + encodeURIComponent(txt);
     return new Promise(ok => {
       const el = new Audio(); el.referrerPolicy = 'no-referrer'; el.volume = Math.min(1, VOL);
-      let done = false; const fin = good => { if (done) return; done = true; onlineFails = good ? 0 : onlineFails + 1; clearTimeout(t); ok(); };
-      const t = setTimeout(() => fin(false), 3500);           // ne bloque jamais l'annonce
+      let done = false; const fin = good => { if (done) return; done = true; onlineFails = good ? 0 : onlineFails + 1; clearTimeout(t); ok(good); };
+      const t = setTimeout(() => fin(false), 3000);
       el.onerror = () => fin(false);
       el.onplaying = () => { clearTimeout(t); setTimeout(() => fin(true), 6000); };
       el.onended = () => fin(true);
       el.src = url; const p = el.play(); if (p && p.catch) p.catch(() => fin(false));
     });
+  }
+  async function playName(nom, stretch) {
+    nom = clean(nom); if (!nom || !PSEUDO) return;
+    const txt = (stretch ? etirer(nom) : nom) + ' !';
+    if (await onlineName(txt)) return;
+    await localName(txt);
   }
 
   // ancienne voix du navigateur (option ?voix=navigateur)
@@ -71,8 +97,7 @@ window.Voix = (() => {
     if (MODE === 'off') return new Promise(ok => setTimeout(ok, 2200));
     for (const p of parts) {
       if (MODE === 'nav') { await navSay(typeof p === 'string' ? (TXT[p] || '') : p.nom ? (p.etire ? etirer(clean(p.nom)) : clean(p.nom)) : p.texte || ''); continue; }
-      if (typeof p === 'string') await playFile(p);
-      else if (p.nom) await playName(p.nom, p.etire);
+      try { if (typeof p === 'string') await playFile(p); else if (p.nom) await playName(p.nom, p.etire); } catch (e) {}
     }
   }
   // textes des fichiers (pour la voix navigateur)
