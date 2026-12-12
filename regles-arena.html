@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>ARENA – Règlement</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Panneau règlement à placer à côté du jeu Arena TikFinity (source Lien, 600 x 1080) */
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:"Arial Black",Impact,sans-serif;color:#fff}
+  .stage{position:absolute;left:50%;top:50%;width:600px;height:1080px;transform-origin:center}
+  .panel{position:absolute;inset:14px;border-radius:28px;background:linear-gradient(180deg,rgba(40,24,64,.92),rgba(8,8,20,.92));
+    border:4px solid #ffd400;box-shadow:0 0 30px rgba(255,212,0,.35);display:flex;flex-direction:column;padding:18px 18px 14px;box-sizing:border-box;gap:12px}
+  h1{margin:0;text-align:center;font-size:64px;color:#ffd400;-webkit-text-stroke:2px #000;letter-spacing:1px;line-height:1}
+  .sub{text-align:center;font-size:24px;color:#fff;opacity:.9}
+  .info{display:flex;gap:10px}
+  .info div{flex:1;border-radius:16px;padding:8px 6px;text-align:center;font-size:20px;-webkit-text-stroke:1px #000;line-height:1.1}
+  .info b{display:block;font-size:30px}
+  .c1{background:#ff3b4e}.c2{background:#2f8cff}
+  .list{display:flex;flex-direction:column;gap:9px;flex:1;min-height:0}
+  .row{flex:1;display:flex;align-items:center;gap:14px;border-radius:18px;padding:6px 14px;background:rgba(255,255,255,.07);border:3px solid transparent;transition:transform .3s,border-color .3s,background .3s;min-height:0}
+  .row.on{transform:scale(1.03);border-color:#ffd400;background:rgba(255,212,0,.16)}
+  .row.flash{animation:flash .9s}
+  @keyframes flash{0%{background:rgba(255,255,255,.7)}100%{background:rgba(255,212,0,.16)}}
+  .ico{width:92px;height:92px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3,#0000 60%),#0006;
+    display:grid;place-items:center;font-size:52px;position:relative}
+  .ico img{width:88%;height:88%;object-fit:contain}
+  .ico .badge{position:absolute;right:-10px;bottom:-8px;font-size:.55em}
+  .txt{min-width:0}
+  .gift{font-size:27px;color:#ffd400;-webkit-text-stroke:1px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .eff{font-size:23px;line-height:1.15}
+  .coins{font-family:Arial,sans-serif;font-weight:700;color:#fff;-webkit-text-stroke:0;font-size:17px;opacity:.75}
+  .last{border-radius:16px;background:#000a;padding:10px 12px;font-size:22px;text-align:center;min-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .last span{color:#ffd400}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"><div class="panel">
+  <h1>RÈGLEMENT</h1>
+  <div class="sub">Entre dans l’ARÈNE et deviens le champion !</div>
+  <div class="info">
+    <div class="c1">Combat en<b>3 ROUNDS</b></div>
+    <div class="c2">Le gagnant<b>RESTE !</b></div>
+  </div>
+  <div class="list" id="list"></div>
+  <div class="last" id="last">⚔️ Envoie un LIVE FEST 26 pour entrer dans l’arène !</div>
+</div></div>
+<script>
+{
+  const stage=document.getElementById('stage');
+  const fit=()=>{ const k=Math.min(innerWidth/600,innerHeight/1080); stage.style.transform=`translate(-50%,-50%) scale(${k})`; };
+  addEventListener('resize',fit); fit();
+  const CDN='https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/';
+  // Cadeaux configurés dans le widget Arena de TikFinity (actions : join, heal, shield, banana, special).
+  const ROWS=[
+    {k:'join',   names:['LIVE FEST 26','LIVE Fest 26'], ico:'🎟️', gift:'LIVE FEST 26', coins:'1 pièce', eff:'Tu entres dans l’arène avec ta photo !', img:'livefest.png'},
+    {k:'heal',   names:['Envoie-moi un cœur','Heart Me'], ico:'💌', gift:'Envoie-moi un cœur', coins:'1 pièce', eff:'Soigne ton combattant (+PV)',
+       img:'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/d56945782445b0b8c8658ed44f894c7b~tplv-resize:258:258.webp'},
+    {k:'shield', names:['Explorateur FEST','FEST Explorer'], ico:'🛡️', badge:'🛡️', gift:'Explorateur FEST', coins:'99 pièces', eff:'BOUCLIER : tu ne prends plus de coups !',
+       img:CDN+'bbc20119febe901ad92142bbeee58d20.png~tplv-obj.webp'},
+    {k:'banana', names:['FEST Showtime','Showtime'], ico:'🍌', badge:'🍌', gift:'FEST Showtime!', coins:'2 999 pièces', eff:'BANANE : l’adversaire glisse et tombe !',
+       img:CDN+'b4b66f3dbd21d8363ad934b8e40a8908.png~tplv-obj.webp'},
+    {k:'special',names:['FEST World','Monde FEST'], ico:'💥', badge:'💥', gift:'FEST World', coins:'9 999 pièces', eff:'ATTAQUE SPÉCIALE dévastatrice !',
+       img:CDN+'68a216f3fc9632aa6a4472f866101eaa.png~tplv-obj.webp'},
+    {k:'energy', names:[], ico:'⚡', gift:'Likes & autres cadeaux', coins:'gratuit', eff:'Remplissent l’énergie de ton combattant'},
+  ];
+  let saved={}; try{ saved=JSON.parse(localStorage.getItem('arena-regles-img')||'{}'); }catch(e){}
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const list=document.getElementById('list');
+  list.innerHTML=ROWS.map(r=>`<div class="row" id="r-${r.k}"><div class="ico" id="i-${r.k}"></div>
+    <div class="txt"><div class="gift">${esc(r.gift)} <span class="coins">${esc(r.coins)}</span></div><div class="eff">${esc(r.eff)}</div></div></div>`).join('');
+  function setIcon(r){ const el=document.getElementById('i-'+r.k), src=(r.k==='join'?r.img:saved[r.k])||r.img; el.textContent='';
+    if(src){ const im=new Image(); im.src=src; im.onerror=()=>{ im.replaceWith(document.createTextNode(r.ico)); }; el.appendChild(im); } else el.textContent=r.ico;
+    if(r.badge&&src){ const g=document.createElement('span'); g.className='badge'; g.textContent=r.badge; el.appendChild(g); } }
+  ROWS.forEach(setIcon);
+
+  let cur=0; setInterval(()=>{ document.querySelectorAll('.row').forEach((e,i)=>e.classList.toggle('on',i===cur)); cur=(cur+1)%ROWS.length; },2500);
+
+  // écoute TikFinity : affiche la dernière action et récupère les vraies images des cadeaux
+  const last=document.getElementById('last');
+  function show(k,html){ last.innerHTML=html; const row=document.getElementById('r-'+k); if(row){ row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } }
+  function onMsg(raw){ let o; try{o=JSON.parse(raw);}catch(e){return;} const ev=(o.event||'').toLowerCase(), d=o.data||{};
+    const who=esc(d.nickname||d.uniqueId||'Quelqu’un');
+    if(ev==='gift'){ const name=String(d.giftName||''), low=name.toLowerCase();
+      const r=ROWS.find(r=>r.names.some(n=>low.includes(n.toLowerCase())));
+      const pic=d.giftPictureUrl||(d.giftDetails&&d.giftDetails.giftImage&&d.giftDetails.giftImage.giftPictureUrl);
+      if(r&&r.k!=='join'&&pic&&saved[r.k]!==pic){ saved[r.k]=pic; try{localStorage.setItem('arena-regles-img',JSON.stringify(saved));}catch(e){} setIcon(r); }
+      const k=r?r.k:'energy', what={join:'entre dans l’arène !',heal:'soigne son combattant !',shield:'active le BOUCLIER !',banana:'lance la BANANE !',special:'déclenche l’ATTAQUE SPÉCIALE !',energy:'donne de l’énergie avec '+esc(name)+' ⚡'}[k];
+      show(k,`<span>${who}</span> ${what}`); }
+    else if(ev==='like') show('energy',`<span>${who}</span> envoie des likes ⚡`); }
+  function connect(){ let ws; try{ ws=new WebSocket('ws://localhost:21213/'); }catch(e){ setTimeout(connect,3000); return; }
+    ws.onmessage=e=>onMsg(e.data); ws.onclose=()=>setTimeout(connect,3000); ws.onerror=()=>{ try{ws.close();}catch(e){} }; }
+  connect();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Classement LIVE – Top donateurs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Classement automatique relié à TikFinity (source Lien, 600 x 1080).
+     Options d'URL : ?top=8  ?reset=1 (remet à zéro)  ?heures=4 (remise à zéro auto après X h sans cadeau)  ?demo=1 (test) */
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:"Arial Black",Impact,sans-serif;color:#fff}
+  .stage{position:absolute;left:50%;top:50%;width:600px;height:1080px;transform-origin:center}
+  .panel{position:absolute;inset:14px;border-radius:28px;background:linear-gradient(180deg,rgba(40,24,64,.92),rgba(8,8,20,.92));
+    border:4px solid #ffd400;box-shadow:0 0 30px rgba(255,212,0,.35);display:flex;flex-direction:column;padding:18px 18px 14px;box-sizing:border-box;gap:12px}
+  h1{margin:0;text-align:center;font-size:50px;white-space:nowrap;color:#ffd400;-webkit-text-stroke:2px #000;letter-spacing:1px;line-height:1}
+  .sub{text-align:center;font-size:22px;opacity:.9;display:flex;justify-content:center;align-items:center;gap:10px}
+  .dot{width:14px;height:14px;border-radius:50%;background:#f44;box-shadow:0 0 8px #f44}
+  .dot.ok{background:#3f6;box-shadow:0 0 10px #3f6}
+  .list{position:relative;flex:1;min-height:0;overflow:hidden}
+  .row{position:absolute;left:0;right:0;display:flex;align-items:center;gap:12px;border-radius:18px;padding:0 14px;box-sizing:border-box;
+    background:rgba(255,255,255,.07);border:3px solid transparent;transition:top .6s cubic-bezier(.3,1.4,.5,1),background .4s,border-color .4s}
+  .row.r1{background:linear-gradient(90deg,rgba(255,212,0,.35),rgba(255,212,0,.08));border-color:#ffd400}
+  .row.r2{background:linear-gradient(90deg,rgba(220,220,235,.28),rgba(255,255,255,.06));border-color:#cfd3e0}
+  .row.r3{background:linear-gradient(90deg,rgba(205,127,50,.32),rgba(255,255,255,.06));border-color:#cd7f32}
+  .row.bump{animation:bump .7s}
+  @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.06);box-shadow:0 0 24px #ffd400}100%{transform:scale(1)}}
+  .rank{width:52px;flex:none;text-align:center;font-size:36px;-webkit-text-stroke:1px #000}
+  .av{width:76px;height:76px;flex:none;border-radius:50%;background:#0006;display:grid;place-items:center;font-size:38px;overflow:hidden;border:3px solid #fff4}
+  .r1 .av{border-color:#ffd400;width:86px;height:86px}
+  .av img{width:100%;height:100%;object-fit:cover}
+  .name{flex:1;min-width:0;font-size:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-text-stroke:1px #000}
+  .pts{flex:none;font-size:30px;color:#ffd400;-webkit-text-stroke:1px #000;text-align:right}
+  .pts small{display:block;font-family:Arial,sans-serif;font-weight:700;font-size:14px;color:#fff;-webkit-text-stroke:0;opacity:.7}
+  .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:30px;opacity:.85;padding:30px;line-height:1.3}
+  .foot{display:flex;gap:10px}
+  .tot{flex:none;border-radius:16px;background:#ff3b4e;padding:8px 12px;font-size:18px;text-align:center;-webkit-text-stroke:1px #000;line-height:1.1}
+  .tot b{display:block;font-size:28px}
+  .last{flex:1;min-width:0;border-radius:16px;background:#000a;padding:10px 12px;font-size:21px;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .last span{color:#ffd400}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"><div class="panel">
+  <h1>🏆 TOP DONATEURS</h1>
+  <div class="sub"><span class="dot" id="dot"></span><span id="status">Connexion à TikFinity…</span></div>
+  <div class="list" id="list"><div class="empty" id="empty">Envoie un cadeau<br>pour entrer dans le classement !</div></div>
+  <div class="foot">
+    <div class="tot">TOTAL<b id="total">0</b>pièces</div>
+    <div class="last" id="last">🎁 En attente du premier cadeau…</div>
+  </div>
+</div></div>
+<script>
+{
+  const P=new URLSearchParams(location.search);
+  const TOP=Math.max(3,Math.min(12,+P.get('top')||8));
+  const RESET_H=+(P.get('heures')||4);            // remise à zéro auto si aucun cadeau depuis X heures (= nouveau live)
+  const WS=P.get('ws')||'ws://localhost:21213/';
+  const KEY='classement-live-v1';
+  const stage=document.getElementById('stage');
+  const fit=()=>{ const k=Math.min(innerWidth/600,innerHeight/1080); stage.style.transform=`translate(-50%,-50%) scale(${k})`; };
+  addEventListener('resize',fit); fit();
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt=n=>Math.round(n).toLocaleString('fr-FR');
+
+  // ---------- données (gardées même si la source est rechargée) ----------
+  let S={users:{},total:0,lastAt:0};
+  try{ const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.users) S=s; }catch(e){}
+  if(P.get('reset')==='1') S={users:{},total:0,lastAt:0};
+  const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} };
+  function autoReset(){ if(S.lastAt&&Date.now()-S.lastAt>RESET_H*3600e3){ S={users:{},total:0,lastAt:0}; rows.forEach(el=>el.remove()); rows.clear(); } }
+
+  // ---------- affichage ----------
+  const list=document.getElementById('list'), empty=document.getElementById('empty'), rows=new Map();
+  const medal=i=>['🥇','🥈','🥉'][i]||('#'+(i+1));
+  function render(bumpId){
+    const arr=Object.entries(S.users).sort((a,b)=>b[1].coins-a[1].coins).slice(0,TOP);
+    empty.style.display=arr.length?'none':'grid';
+    const H=list.clientHeight, gap=10, h=Math.min(118,(H-gap*(TOP-1))/TOP);
+    const keep=new Set(arr.map(a=>a[0]));
+    for(const [id,el] of rows) if(!keep.has(id)){ el.remove(); rows.delete(id); }
+    arr.forEach(([id,u],i)=>{
+      let el=rows.get(id);
+      if(!el){ el=document.createElement('div'); el.className='row'; el.style.top=(H+20)+'px';
+        el.innerHTML='<div class="rank"></div><div class="av"></div><div class="name"></div><div class="pts"></div>'; list.appendChild(el); rows.set(id,el); void el.offsetWidth; }
+      el.style.height=h+'px'; el.style.top=(i*(h+gap))+'px';
+      el.className='row'+(i<3?' r'+(i+1):'');
+      el.querySelector('.rank').textContent=medal(i);
+      const av=el.querySelector('.av');
+      if(av.dataset.src!==(u.avatar||'')){ av.dataset.src=u.avatar||''; av.textContent='';
+        if(u.avatar){ const im=new Image(); im.src=u.avatar; im.onerror=()=>{ av.textContent='👤'; }; av.appendChild(im); } else av.textContent='👤'; }
+      el.querySelector('.name').textContent=(i===0?'👑 ':'')+u.name;
+      el.querySelector('.pts').innerHTML=`${fmt(u.coins)}<small>pièces</small>`;
+      if(id===bumpId){ el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    });
+    document.getElementById('total').textContent=fmt(S.total);
+  }
+  addEventListener('resize',()=>render());
+
+  // ---------- cadeaux TikFinity ----------
+  const streaks=new Map();
+  function onGift(d){
+    const id=d.uniqueId||d.userId||d.nickname; if(!id) return;
+    const name=d.nickname||d.uniqueId||'Anonyme', gift=d.giftName||(d.giftDetails&&d.giftDetails.giftName)||'cadeau';
+    const unit=+(d.diamondCount ?? (d.giftDetails&&d.giftDetails.diamondCount) ?? 1)||1, rc=+(d.repeatCount||1);
+    const key=id+'|'+(d.giftId||gift)+'|'+(d.groupId||'');
+    let delta=rc;  // cadeaux en série : on ne compte que les nouveaux
+    if(d.giftType===1){ const prev=streaks.get(key)||0; delta=Math.max(0,rc-prev); if(d.repeatEnd) streaks.delete(key); else streaks.set(key,rc); }
+    if(delta<=0) return;
+    autoReset();
+    const avatar=d.profilePictureUrl||(d.userDetails&&d.userDetails.profilePictureUrls&&d.userDetails.profilePictureUrls[0])||null;
+    const u=S.users[id]||(S.users[id]={name,coins:0,avatar});
+    u.name=name; if(avatar) u.avatar=avatar; u.coins+=unit*delta; S.total+=unit*delta; S.lastAt=Date.now(); save();
+    document.getElementById('last').innerHTML=`<span>${esc(name)}</span>&nbsp;+${fmt(unit*delta)} 🪙 (${esc(gift)}${delta>1?' x'+delta:''})`;
+    render(id);
+  }
+  const dot=document.getElementById('dot'), status=document.getElementById('status');
+  function setStatus(ok){ dot.classList.toggle('ok',ok); status.textContent=ok?'Classement en direct':'Connexion à TikFinity…'; }
+  function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(connect,3000); return; }
+    ws.onopen=()=>setStatus(true);
+    ws.onmessage=e=>{ let o; try{o=JSON.parse(e.data);}catch(_){return;} if((o.event||'').toLowerCase()==='gift') onGift(o.data||{}); };
+    ws.onclose=()=>{ setStatus(false); setTimeout(connect,3000); }; ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
+  connect();
+  autoReset(); render();
+
+  // ---------- mode test ----------
+  if(P.get('demo')==='1'){ const N=['Lina','Yanis','Sofia','Mehdi','Chloé','Rayan','Inès','Nolan','Jade','Adam'];
+    const G=[['Rose',1],['LIVE FEST 26',1],['Envoie-moi un cœur',1],['Explorateur FEST',99],['FEST Showtime!',2999],['Donut',30]];
+    setInterval(()=>{ const n=N[Math.random()*N.length|0], g=G[Math.random()*G.length|0];
+      onGift({uniqueId:n,nickname:n,giftName:g[0],diamondCount:g[1],repeatCount:1+(Math.random()*3|0),giftType:0}); },1500); }
+}
+</script>
+</body>
+</html>
