@@ -10,6 +10,7 @@
        ?likes=500        objectif de likes (augmente à chaque palier atteint)
        ?defi=120         durée du défi en secondes
        ?voix=0           coupe la voix      ?son=0  coupe les bruitages
+       ?pseudo=0         la voix ne dit pas les pseudos    ?vol=80  volume de la voix (%)
        ?bandeau=0 ?chrono=0 ?barre=0 ?annonce=0   cache une partie (pour la mettre dans une autre source)
        ?demo=1           faux cadeaux et likes pour tester
      Touches test : G cadeau, B gros cadeau, L likes, F fin du défi, V test voix */
@@ -115,6 +116,7 @@
 
   <div id="status"><span class="dot" id="dot"></span><span id="stxt">Connexion TikFinity…</span></div>
 </div>
+<script src="voix.js"></script>
 <script>
 {
   const P=new URLSearchParams(location.search);
@@ -132,11 +134,11 @@
 
   // ---------- cadeaux de l'Arena ----------
   const GIFTS=[
-    {names:['live fest 26'],             pre:'ET VOICI',            act:"ENTRE DANS L'ARÈNE ! 🎟️", say:'entre dans l\'arène !'},
-    {names:['envoie-moi un cœur','envoie-moi un coeur','heart me'], pre:'MERCI',  act:'SOIGNE SON COMBATTANT ! 💖', say:'soigne son combattant !'},
-    {names:['explorateur fest','fest explorer','fest gear'], pre:'ATTENTION',      act:'ACTIVE UN BOUCLIER ! 🛡️', say:'active un bouclier !'},
-    {names:['fest showtime!','fest showtime'], pre:'OH LA LA',       act:'BALANCE UNE BANANE ! 🍌', say:'balance une banane !'},
-    {names:['fest world'],               pre:'INCROYABLE',          act:'ATTAQUE SPÉCIALE !!! 💥', say:'lance l\'attaque spéciale !'},
+    {names:['live fest 26'],             pre:'ET VOICI',            act:"ENTRE DANS L'ARÈNE ! 🎟️", say:'dit-entre', intro:'et-voici'},
+    {names:['envoie-moi un cœur','envoie-moi un coeur','heart me'], pre:'MERCI',  act:'SOIGNE SON COMBATTANT ! 💖', say:'dit-soin', intro:'merci'},
+    {names:['explorateur fest','fest explorer','fest gear'], pre:'ATTENTION',      act:'ACTIVE UN BOUCLIER ! 🛡️', say:'dit-bouclier', intro:'attention'},
+    {names:['fest showtime!','fest showtime'], pre:'OH LA LA',       act:'BALANCE UNE BANANE ! 🍌', say:'dit-banane', intro:'oh-la-la'},
+    {names:['fest world'],               pre:'INCROYABLE',          act:'ATTAQUE SPÉCIALE !!! 💥', say:'dit-special', intro:'incroyable'},
   ];
   const findGift=n=>{ n=String(n||'').toLowerCase().trim(); return GIFTS.find(g=>g.names.includes(n)); };
 
@@ -150,15 +152,12 @@
   function crowd(len=2.2){ const a=audio(); if(!a||!SON) return; const b=a.createBuffer(1,a.sampleRate*len,a.sampleRate),d=b.getChannelData(0);
     for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length)*.35;
     const n=a.createBufferSource(),f=a.createBiquadFilter(); n.buffer=b; f.type='bandpass'; f.frequency.value=1100; f.Q.value=.6; n.connect(f).connect(a.destination); n.start(); }
-  let voice=null; const pick=()=>{ voice=(speechSynthesis.getVoices()||[]).find(v=>v.lang&&v.lang.startsWith('fr'))||null; };
-  if('speechSynthesis' in window){ pick(); speechSynthesis.onvoiceschanged=pick; }
   const clean=n=>String(n||'').replace(/[^\p{L}\p{N} ]/gu,'').trim().slice(0,18)||'Anonyme';
-  function etirer(nom){ const m=nom.match(/^(.*)([aeiouyàâéèêëîïôûù])([^aeiouyàâéèêëîïôûù]*)$/i); return m?m[1]+m[2].repeat(5)+m[3]:nom; }
-  function say(parts,done){ if(!VOIX||!('speechSynthesis' in window)){ setTimeout(done,2600); return; }
-    let left=parts.length, fin=false; const end=()=>{ if(!fin){ fin=true; done(); } };
-    setTimeout(end,9000);   // sécurité si la voix ne répond pas
-    parts.forEach(([t,rate,pitch])=>{ const u=new SpeechSynthesisUtterance(t); u.voice=voice; u.lang='fr-FR'; u.rate=rate; u.pitch=pitch; u.volume=1;
-      u.onend=u.onerror=()=>{ if(--left<=0) setTimeout(end,700); }; speechSynthesis.speak(u); }); }
+  // voix = vrais fichiers audio joués dans la page (voir voix.js) → captés par LIVE Studio
+  Voix.preload(['et-voici','merci','attention','oh-la-la','incroyable','bienvenue','roi','dit-entre','dit-soin','dit-bouclier','dit-banane','dit-special','dit-abonne','dit-like','trone-vide','likes-ok']);
+  function say(parts,done){ let fin=false; const end=()=>{ if(!fin){ fin=true; done(); } };
+    setTimeout(end,12000);   // sécurité
+    Voix.say(parts).then(()=>setTimeout(end,700)); }
 
   // ---------- annonce géante (file d'attente, gros cadeaux en priorité) ----------
   const queue=[]; let busy=false;
@@ -196,8 +195,8 @@
     if(s===0) finishDefi(); }
   function finishDefi(){ pause=true; $('chrono').classList.remove('urgent');
     if(king) announce({prio:50,big:true,pre:'NOUVEAU ROI',name:king.name,avatar:king.avatar,emoji:'👑',act:"👑 ROI DE L'ARÈNE ! 👑",gift:`${fmt(king.coins)} pièces ce round`,
-      voice:[['Le nouveau roi de l\'arène est...',.9,.7],[etirer(clean(king.name))+' !',.6,.6]]});
-    else announce({prio:5,pre:'PERSONNE ?',name:'TRÔNE VIDE',emoji:'🪑',act:'1 PIÈCE SUFFIT POUR ÊTRE ROI !',voice:[['Personne ? Le trône est vide ! Une pièce suffit pour devenir roi !',1,.8]]});
+      voice:['roi',{nom:king.name,etire:true}]});
+    else announce({prio:5,pre:'PERSONNE ?',name:'TRÔNE VIDE',emoji:'🪑',act:'1 PIÈCE SUFFIT POUR ÊTRE ROI !',voice:['trone-vide']});
     setTimeout(()=>{ king=null; kingLine(); end=Date.now()+DEFI_S*1000; pause=false; tick(); },6000); }
   setInterval(tick,1000); tick();
 
@@ -209,8 +208,8 @@
     h.style.left=(40+Math.random()*600)+'px'; h.style.top='900px'; stage.appendChild(h); setTimeout(()=>h.remove(),1700);
     if(likes>=GOAL){ const g=GOAL; GOAL+=STEP;
       announce({prio:40,big:true,pre:'BRAVO LE LIVE',name:fmt(g)+' LIKES !',emoji:'🎉',act:'🎉 FÊTE GÉANTE ! MERCI ! 🎉',
-        voice:[[`${g} likes ! Merci à tous ! Prochain objectif, ${GOAL} !`,1,.8]]});
-      if(d.nickname) setTimeout(()=>announce({prio:30,pre:'LIKE DÉCISIF',name:d.nickname,avatar:pic(d),act:'A FAIT EXPLOSER LA BARRE ❤️',voice:[[`Merci ${clean(d.nickname)} !`,.9,.8]]}),50); }
+        voice:['likes-ok']});
+      if(d.nickname) setTimeout(()=>announce({prio:30,pre:'LIKE DÉCISIF',name:d.nickname,avatar:pic(d),act:'A FAIT EXPLOSER LA BARRE ❤️',voice:['merci',{nom:d.nickname},'dit-like']}),50); }
     drawLikes(); }
   drawLikes();
 
@@ -236,10 +235,10 @@
     const nm=clean(name);
     announce({prio:unit*10+(first?5:0),big,name,avatar,giftImg,
       pre:g?g.pre:'MERCI', act:g?g.act:`ENVOIE ${String(gname).toUpperCase()} ! 🎁`, gift:`${gname}${delta>1?' x'+delta:''} • ${fmt(coins)} 🪙`,
-      voice: g?[[g.pre.toLowerCase()+'...',.95,.7],[etirer(nm)+' !',.6,.6],[g.say,1,.8]] : [['Merci',.9,.7],[etirer(nm)+' !',.6,.6]] }); }
+      voice: g?[g.intro,{nom:nm,etire:true},g.say] : ['merci',{nom:nm,etire:true}] }); }
 
   function onFollow(d){ const n=d.nickname||d.uniqueId; if(!n) return;
-    announce({prio:3,pre:'BIENVENUE',name:n,avatar:pic(d),act:'S\'ABONNE ! MERCI ➕',voice:[[`Merci pour l'abonnement ${clean(n)} !`,1,.8]]}); }
+    announce({prio:3,pre:'BIENVENUE',name:n,avatar:pic(d),act:'S\'ABONNE ! MERCI ➕',voice:['bienvenue',{nom:n},'dit-abonne']}); }
 
   // ---------- connexion TikFinity ----------
   function setStatus(ok){ $('dot').classList.toggle('ok',ok); $('stxt').textContent=ok?'TikFinity connecté':'Connexion TikFinity…';
@@ -257,7 +256,7 @@
   const fakeGift=list=>{ const n=N[Math.random()*N.length|0], g=list[Math.random()*list.length|0]; onGift({uniqueId:n+Math.random(),nickname:n,giftName:g[0],diamondCount:g[1],repeatCount:1,giftType:0}); };
   addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); const a=audio(); a&&a.resume();
     if(k==='g') fakeGift(SMALL); if(k==='b') fakeGift(BIG); if(k==='l') onLike({nickname:'Testeur',likeCount:60});
-    if(k==='f') end=Date.now(); if(k==='v') say([['Test de la voix. Et voici...',1,.8],[etirer('Rayan')+' !',.6,.6]],()=>{}); });
+    if(k==='f') end=Date.now(); if(k==='v') say(['test','et-voici',{nom:'Rayan',etire:true},'dit-entre'],()=>{}); });
   if(P.get('demo')==='1'){ setInterval(()=>onLike({nickname:N[Math.random()*N.length|0],likeCount:5+(Math.random()*25|0)}),700);
     setInterval(()=>fakeGift(Math.random()<.2?BIG:SMALL),6000); }
 }
