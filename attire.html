@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Attire-viewers – Arena LIVE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Overlay transparent « attire-viewers » relié à TikFinity (source Lien, 720 x 1080, par-dessus l'Arena).
+     Options d'URL :
+       ?likes=500        objectif de likes (augmente à chaque palier atteint)
+       ?defi=120         durée du défi en secondes
+       ?voix=0           coupe la voix      ?son=0  coupe les bruitages
+       ?bandeau=0 ?chrono=0 ?barre=0 ?annonce=0   cache une partie (pour la mettre dans une autre source)
+       ?demo=1           faux cadeaux et likes pour tester
+     Touches test : G cadeau, B gros cadeau, L likes, F fin du défi, V test voix */
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:"Arial Black",Impact,sans-serif;color:#fff}
+  .stage{position:absolute;left:50%;top:50%;width:720px;height:1080px;transform-origin:center}
+  .stroke{-webkit-text-stroke:2px #000;paint-order:stroke fill}
+
+  /* ---------- bandeau cadeau ---------- */
+  #bandeau{position:absolute;left:14px;right:14px;top:14px;height:170px;border-radius:30px;
+    background:linear-gradient(90deg,#ff2d55,#ff8a00,#ff2d55);background-size:200% 100%;animation:flow 3s linear infinite,glow 1s ease-in-out infinite alternate;
+    border:5px solid #fff;display:flex;align-items:center;gap:14px;padding:0 18px;box-sizing:border-box;overflow:hidden}
+  @keyframes flow{to{background-position:-200% 0}}
+  @keyframes glow{from{box-shadow:0 0 12px #ff2d55,0 0 0 0 #fff8}to{box-shadow:0 0 45px #ffd400,0 0 0 8px #fff3}}
+  #bandeau .ico{flex:none;width:130px;height:130px;animation:pulse .8s ease-in-out infinite;filter:drop-shadow(0 0 14px #fff)}
+  @keyframes pulse{0%,100%{transform:scale(1) rotate(-6deg)}50%{transform:scale(1.18) rotate(6deg)}}
+  #bandeau .txt{flex:1;min-width:0;text-align:center;line-height:1.02}
+  #bTop{font-size:54px;white-space:nowrap;color:#ffd400;-webkit-text-stroke:3px #000;paint-order:stroke fill;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{color:#fff}}
+  #bBot{font-size:30px;white-space:nowrap;margin-top:4px;-webkit-text-stroke:2px #000;paint-order:stroke fill;transition:opacity .4s}
+  #bandeau::after{content:"";position:absolute;top:0;bottom:0;width:90px;left:-120px;background:linear-gradient(90deg,transparent,#fff9,transparent);transform:skewX(-20deg);animation:shine 2.6s ease-in-out infinite}
+  @keyframes shine{0%,60%{left:-120px}100%{left:760px}}
+
+  /* ---------- défi chrono ---------- */
+  #chrono{position:absolute;left:40px;right:40px;top:198px;height:118px;border-radius:24px;background:rgba(8,8,20,.88);border:4px solid #ffd400;
+    display:flex;align-items:center;gap:12px;padding:0 14px;box-sizing:border-box;box-shadow:0 0 22px rgba(255,212,0,.35)}
+  #chrono .crown{font-size:52px;flex:none;animation:pulse 1.4s ease-in-out infinite}
+  #chrono .mid{flex:1;min-width:0}
+  #cTitle{font-size:32px;color:#ffd400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cLead{font-family:Arial,sans-serif;font-weight:800;font-size:22px;display:flex;align-items:center;gap:8px;margin-top:4px;white-space:nowrap;overflow:hidden}
+  #cLead img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid #ffd400}
+  #cLead b{color:#ffd400;overflow:hidden;text-overflow:ellipsis}
+  #cTime{flex:none;font-size:56px;min-width:150px;text-align:center;border-radius:18px;background:#ff2d55;padding:4px 10px;-webkit-text-stroke:2px #000;paint-order:stroke fill}
+  #chrono.urgent{border-color:#ff2d55;animation:shake .35s infinite}
+  #chrono.urgent #cTime{animation:blinkRed .5s steps(1) infinite}
+  @keyframes blinkRed{50%{background:#ffd400;color:#000}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+  /* ---------- barre de likes ---------- */
+  #barre{position:absolute;left:20px;right:20px;bottom:18px;height:140px;border-radius:26px;background:rgba(8,8,20,.88);border:4px solid #ff4d8d;
+    padding:12px 18px;box-sizing:border-box;box-shadow:0 0 22px rgba(255,77,141,.4)}
+  #lTitle{font-size:34px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #lTitle span{color:#ff4d8d}
+  .track{position:relative;height:56px;margin-top:10px;border-radius:28px;background:#ffffff1f;border:3px solid #fff;overflow:hidden}
+  #lFill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:28px;background:linear-gradient(90deg,#ff2d55,#ff4d8d,#ffd400);transition:width .5s cubic-bezier(.3,1.3,.5,1)}
+  #lFill::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(-45deg,#fff3 0 14px,transparent 14px 28px);animation:stripes 1s linear infinite}
+  @keyframes stripes{to{background-position:40px 0}}
+  #lNum{position:absolute;inset:0;display:grid;place-items:center;font-size:32px;-webkit-text-stroke:2px #000;paint-order:stroke fill}
+  .heart{position:absolute;font-size:40px;pointer-events:none;animation:up 1.6s ease-out forwards}
+  @keyframes up{from{transform:translateY(0) scale(.6);opacity:1}to{transform:translateY(-260px) scale(1.4);opacity:0}}
+
+  /* ---------- annonce géante (cadeau, roi, palier) ---------- */
+  #annonce{position:absolute;left:50%;top:52%;width:660px;transform:translate(-50%,-50%) scale(0);text-align:center;transition:transform .45s cubic-bezier(.2,1.7,.4,1);z-index:5}
+  #annonce.on{transform:translate(-50%,-50%) scale(1)}
+  #aCard{border-radius:34px;padding:26px 20px 24px;background:radial-gradient(circle at 50% 30%,rgba(255,212,0,.45),rgba(20,8,40,.94) 70%);border:6px solid #ffd400;box-shadow:0 0 60px #ffd400}
+  #aPre{font-size:34px;-webkit-text-stroke:2px #000;paint-order:stroke fill}
+  #aPic{width:230px;height:230px;margin:14px auto;border-radius:50%;border:8px solid #ffd400;background:#0008;display:grid;place-items:center;font-size:120px;overflow:hidden;
+    box-shadow:0 0 40px #ffd400;animation:spinIn .9s cubic-bezier(.2,1.5,.4,1)}
+  #aPic img{width:100%;height:100%;object-fit:cover}
+  @keyframes spinIn{from{transform:scale(.2) rotate(-200deg)}to{transform:scale(1) rotate(0)}}
+  #aName{font-size:64px;color:#ffd400;-webkit-text-stroke:3px #000;paint-order:stroke fill;line-height:1.05;word-break:break-word}
+  #aAct{font-size:36px;margin-top:8px;-webkit-text-stroke:2px #000;paint-order:stroke fill}
+  #aGift{display:inline-flex;align-items:center;gap:10px;margin-top:12px;font-family:Arial,sans-serif;font-weight:800;font-size:24px;background:#000a;border-radius:16px;padding:6px 16px}
+  #aGift img{width:44px;height:44px}
+  #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4}
+  #flash.go{animation:flash .5s}
+  @keyframes flash{0%{opacity:.8}100%{opacity:0}}
+  .stage.shake{animation:shake .12s 6}
+  .conf{position:absolute;top:-30px;width:14px;height:22px;z-index:6;pointer-events:none;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(1150px) rotate(720deg)}}
+
+  #status{position:absolute;left:24px;bottom:166px;font:700 14px Arial,sans-serif;background:#000a;padding:4px 10px;border-radius:8px;display:flex;align-items:center;gap:6px}
+  .dot{width:10px;height:10px;border-radius:50%;background:#f44}
+  .dot.ok{background:#3f6}
+  .hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div id="bandeau">
+    <img class="ico" src="livefest.png" alt="">
+    <div class="txt"><div id="bTop">🎁 1 PIÈCE</div><div id="bBot">= TA PHOTO DANS L'ARÈNE !</div></div>
+  </div>
+
+  <div id="chrono">
+    <div class="crown">👑</div>
+    <div class="mid"><div id="cTitle">ROI DE L'ARÈNE</div><div id="cLead">Trône vide… 1 pièce suffit !</div></div>
+    <div id="cTime">2:00</div>
+  </div>
+
+  <div id="barre">
+    <div id="lTitle">❤️ <span id="lGoal">500</span> LIKES = 🎉 FÊTE GÉANTE</div>
+    <div class="track"><div id="lFill"></div><div id="lNum">0 / 500</div></div>
+  </div>
+
+  <div id="flash"></div>
+  <div id="annonce"><div id="aCard">
+    <div id="aPre">MERCI</div>
+    <div id="aPic">👤</div>
+    <div id="aName">PSEUDO</div>
+    <div id="aAct">ENTRE DANS L'ARÈNE !</div>
+    <div id="aGift"></div>
+  </div></div>
+
+  <div id="status"><span class="dot" id="dot"></span><span id="stxt">Connexion TikFinity…</span></div>
+</div>
+<script>
+{
+  const P=new URLSearchParams(location.search);
+  const WS=P.get('ws')||'ws://localhost:21213/';
+  const DEFI_S=Math.max(30,+P.get('defi')||120);
+  let GOAL=Math.max(50,+P.get('likes')||500);
+  const STEP=GOAL;
+  const VOIX=P.get('voix')!=='0', SON=P.get('son')!=='0';
+  for(const k of ['bandeau','chrono','barre','annonce']) if(P.get(k)==='0') document.getElementById(k).classList.add('hide');
+  const $=id=>document.getElementById(id);
+  const stage=$('stage');
+  const fit=()=>{ const k=Math.min(innerWidth/720,innerHeight/1080); stage.style.transform=`translate(-50%,-50%) scale(${k})`; };
+  addEventListener('resize',fit); fit();
+  const fmt=n=>Math.round(n).toLocaleString('fr-FR');
+
+  // ---------- cadeaux de l'Arena ----------
+  const GIFTS=[
+    {names:['live fest 26'],             pre:'ET VOICI',            act:"ENTRE DANS L'ARÈNE ! 🎟️", say:'entre dans l\'arène !'},
+    {names:['envoie-moi un cœur','envoie-moi un coeur','heart me'], pre:'MERCI',  act:'SOIGNE SON COMBATTANT ! 💖', say:'soigne son combattant !'},
+    {names:['explorateur fest','fest explorer','fest gear'], pre:'ATTENTION',      act:'ACTIVE UN BOUCLIER ! 🛡️', say:'active un bouclier !'},
+    {names:['fest showtime!','fest showtime'], pre:'OH LA LA',       act:'BALANCE UNE BANANE ! 🍌', say:'balance une banane !'},
+    {names:['fest world'],               pre:'INCROYABLE',          act:'ATTAQUE SPÉCIALE !!! 💥', say:'lance l\'attaque spéciale !'},
+  ];
+  const findGift=n=>{ n=String(n||'').toLowerCase().trim(); return GIFTS.find(g=>g.names.includes(n)); };
+
+  // ---------- son & voix ----------
+  let AC=null; const audio=()=>{ try{ return AC||(AC=new (window.AudioContext||window.webkitAudioContext)()); }catch(e){ return null; } };
+  addEventListener('pointerdown',()=>{ const a=audio(); a&&a.resume(); });
+  function tone(f,d,type='sine',v=.2,t0=0){ const a=audio(); if(!a||!SON) return; const t=a.currentTime+t0,o=a.createOscillator(),g=a.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(a.destination); o.start(t); o.stop(t+d+.05); }
+  const fanfare=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.35,'square',.08,i*.12));
+  const ding=()=>{ tone(880,.4,'triangle',.18); tone(1320,.5,'triangle',.1,.08); };
+  function crowd(len=2.2){ const a=audio(); if(!a||!SON) return; const b=a.createBuffer(1,a.sampleRate*len,a.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length)*.35;
+    const n=a.createBufferSource(),f=a.createBiquadFilter(); n.buffer=b; f.type='bandpass'; f.frequency.value=1100; f.Q.value=.6; n.connect(f).connect(a.destination); n.start(); }
+  let voice=null; const pick=()=>{ voice=(speechSynthesis.getVoices()||[]).find(v=>v.lang&&v.lang.startsWith('fr'))||null; };
+  if('speechSynthesis' in window){ pick(); speechSynthesis.onvoiceschanged=pick; }
+  const clean=n=>String(n||'').replace(/[^\p{L}\p{N} ]/gu,'').trim().slice(0,18)||'Anonyme';
+  function etirer(nom){ const m=nom.match(/^(.*)([aeiouyàâéèêëîïôûù])([^aeiouyàâéèêëîïôûù]*)$/i); return m?m[1]+m[2].repeat(5)+m[3]:nom; }
+  function say(parts,done){ if(!VOIX||!('speechSynthesis' in window)){ setTimeout(done,2600); return; }
+    let left=parts.length, fin=false; const end=()=>{ if(!fin){ fin=true; done(); } };
+    setTimeout(end,9000);   // sécurité si la voix ne répond pas
+    parts.forEach(([t,rate,pitch])=>{ const u=new SpeechSynthesisUtterance(t); u.voice=voice; u.lang='fr-FR'; u.rate=rate; u.pitch=pitch; u.volume=1;
+      u.onend=u.onerror=()=>{ if(--left<=0) setTimeout(end,700); }; speechSynthesis.speak(u); }); }
+
+  // ---------- annonce géante (file d'attente, gros cadeaux en priorité) ----------
+  const queue=[]; let busy=false;
+  function announce(a){ if(P.get('annonce')==='0') return;
+    if(queue.length>=4){ const i=queue.findIndex(q=>q.prio<a.prio); if(i<0) return; queue.splice(i,1); }
+    queue.push(a); queue.sort((x,y)=>y.prio-x.prio); next(); }
+  function next(){ if(busy||!queue.length) return; busy=true; const a=queue.shift();
+    $('aPre').textContent=a.pre+'…'; $('aName').textContent=a.name.toUpperCase(); $('aAct').textContent=a.act;
+    const pic=$('aPic'); pic.innerHTML=''; pic.style.animation='none'; void pic.offsetWidth; pic.style.animation='';
+    if(a.avatar){ const im=new Image(); im.src=a.avatar; im.onerror=()=>{ pic.textContent=a.emoji||'👤'; }; pic.appendChild(im); } else pic.textContent=a.emoji||'👤';
+    const g=$('aGift'); g.innerHTML=''; g.style.display=a.gift?'inline-flex':'none';
+    if(a.gift){ if(a.giftImg){ const im=new Image(); im.src=a.giftImg; im.onerror=()=>im.remove(); g.appendChild(im); } g.append(a.gift); }
+    $('annonce').classList.add('on'); $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
+    if(a.big){ stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); confetti(60); fanfare(); } else ding();
+    crowd(a.big?3:1.8);
+    say(a.voice,()=>{ $('annonce').classList.remove('on'); setTimeout(()=>{ busy=false; next(); },600); }); }
+
+  function confetti(n){ const C=['#ffd400','#ff2d55','#3fd0ff','#7cff4d','#fff','#ff8a00'];
+    for(let i=0;i<n;i++){ const c=document.createElement('div'); c.className='conf'; c.style.left=Math.random()*720+'px'; c.style.background=C[i%C.length];
+      c.style.animationDuration=(1.6+Math.random()*1.6)+'s'; c.style.animationDelay=(Math.random()*.6)+'s'; stage.appendChild(c); setTimeout(()=>c.remove(),4000); } }
+
+  // ---------- bandeau : messages qui tournent ----------
+  const MSG=[['🎁 1 PIÈCE',"= TA PHOTO DANS L'ARÈNE !"],['🎟️ LIVE FEST 26','= TU ENTRES AU COMBAT !'],['❤️ TAPE L\'ÉCRAN','LES LIKES SONT GRATUITS !'],['👑 DEVIENS ROI','LE PLUS GROS CADEAU GAGNE !']];
+  let mi=0; setInterval(()=>{ mi=(mi+1)%MSG.length; const b=$('bBot'); b.style.opacity=0; setTimeout(()=>{ $('bTop').textContent=MSG[mi][0]; b.textContent=MSG[mi][1]; b.style.opacity=1; },400); },5000);
+
+  // ---------- défi : roi de l'arène ----------
+  let end=Date.now()+DEFI_S*1000, king=null, pause=false;
+  const kingLine=()=>{ const l=$('cLead'); l.innerHTML='';
+    if(!king){ l.textContent='Trône vide… 1 pièce suffit !'; return; }
+    if(king.avatar){ const im=new Image(); im.src=king.avatar; im.onerror=()=>im.remove(); l.appendChild(im); }
+    const b=document.createElement('b'); b.textContent=king.name; l.append(b,` • ${fmt(king.coins)} 🪙`); };
+  function tick(){ if(pause) return; const s=Math.max(0,Math.ceil((end-Date.now())/1000));
+    $('cTime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); $('chrono').classList.toggle('urgent',s<=10&&s>0);
+    if(s<=10&&s>0&&SON) tone(s<=3?1200:800,.12,'square',.08);
+    if(s===0) finishDefi(); }
+  function finishDefi(){ pause=true; $('chrono').classList.remove('urgent');
+    if(king) announce({prio:50,big:true,pre:'NOUVEAU ROI',name:king.name,avatar:king.avatar,emoji:'👑',act:"👑 ROI DE L'ARÈNE ! 👑",gift:`${fmt(king.coins)} pièces ce round`,
+      voice:[['Le nouveau roi de l\'arène est...',.9,.7],[etirer(clean(king.name))+' !',.6,.6]]});
+    else announce({prio:5,pre:'PERSONNE ?',name:'TRÔNE VIDE',emoji:'🪑',act:'1 PIÈCE SUFFIT POUR ÊTRE ROI !',voice:[['Personne ? Le trône est vide ! Une pièce suffit pour devenir roi !',1,.8]]});
+    setTimeout(()=>{ king=null; kingLine(); end=Date.now()+DEFI_S*1000; pause=false; tick(); },6000); }
+  setInterval(tick,1000); tick();
+
+  // ---------- likes ----------
+  let likes=0;
+  function drawLikes(){ $('lGoal').textContent=fmt(GOAL); $('lNum').textContent=`${fmt(likes)} / ${fmt(GOAL)}`; $('lFill').style.width=Math.min(100,likes/GOAL*100)+'%'; }
+  function onLike(d){ const n=Math.max(1,+(d.likeCount||1)); likes+=n;
+    const h=document.createElement('div'); h.className='heart'; h.textContent=['❤️','💖','💗','🩷'][Math.random()*4|0];
+    h.style.left=(40+Math.random()*600)+'px'; h.style.top='900px'; stage.appendChild(h); setTimeout(()=>h.remove(),1700);
+    if(likes>=GOAL){ const g=GOAL; GOAL+=STEP;
+      announce({prio:40,big:true,pre:'BRAVO LE LIVE',name:fmt(g)+' LIKES !',emoji:'🎉',act:'🎉 FÊTE GÉANTE ! MERCI ! 🎉',
+        voice:[[`${g} likes ! Merci à tous ! Prochain objectif, ${GOAL} !`,1,.8]]});
+      if(d.nickname) setTimeout(()=>announce({prio:30,pre:'LIKE DÉCISIF',name:d.nickname,avatar:pic(d),act:'A FAIT EXPLOSER LA BARRE ❤️',voice:[[`Merci ${clean(d.nickname)} !`,.9,.8]]}),50); }
+    drawLikes(); }
+  drawLikes();
+
+  // ---------- cadeaux ----------
+  const pic=d=>d.profilePictureUrl||(d.userDetails&&d.userDetails.profilePictureUrls&&d.userDetails.profilePictureUrls[0])||null;
+  const streaks=new Map(), seen=new Set(), lastSmall=new Map();
+  function onGift(d){ const id=d.uniqueId||d.userId||d.nickname; if(!id) return;
+    const name=d.nickname||d.uniqueId||'Anonyme', gname=d.giftName||(d.giftDetails&&d.giftDetails.giftName)||'cadeau';
+    const unit=+(d.diamondCount ?? (d.giftDetails&&d.giftDetails.diamondCount) ?? 1)||1, rc=+(d.repeatCount||1);
+    const key=id+'|'+(d.giftId||gname)+'|'+(d.groupId||'');
+    let delta=rc; if(d.giftType===1){ const prev=streaks.get(key)||0; delta=Math.max(0,rc-prev); if(d.repeatEnd) streaks.delete(key); else streaks.set(key,rc); }
+    if(delta<=0) return;
+    const coins=unit*delta, avatar=pic(d);
+    // roi de l'arène : total du round par personne
+    if(!pause){ const r=(onGift.round||(onGift.round={})); if(onGift.roundEnd!==end){ onGift.roundEnd=end; for(const k in r) delete r[k]; }
+      r[id]=(r[id]||0)+coins;
+      if(!king||r[id]>king.coins||king.id===id){ const newKing=!king||king.id!==id; king={id,name,avatar,coins:r[id]}; kingLine();
+        if(newKing&&king.coins>1){ $('chrono').animate([{transform:'scale(1.08)'},{transform:'scale(1)'}],{duration:500}); } } }
+    // annonce : 1er cadeau de chaque viewer, puis tous les cadeaux de 99+ ; petits cadeaux max 1 fois / 20 s par viewer
+    const g=findGift(gname), big=unit>=99, first=!seen.has(id); seen.add(id);
+    const now=Date.now(); if(!big&&!first&&now-(lastSmall.get(id)||0)<20000) return; lastSmall.set(id,now);
+    const giftImg=d.giftPictureUrl||(d.giftDetails&&d.giftDetails.giftImage&&d.giftDetails.giftImage.giftPictureUrl)||null;
+    const nm=clean(name);
+    announce({prio:unit*10+(first?5:0),big,name,avatar,giftImg,
+      pre:g?g.pre:'MERCI', act:g?g.act:`ENVOIE ${String(gname).toUpperCase()} ! 🎁`, gift:`${gname}${delta>1?' x'+delta:''} • ${fmt(coins)} 🪙`,
+      voice: g?[[g.pre.toLowerCase()+'...',.95,.7],[etirer(nm)+' !',.6,.6],[g.say,1,.8]] : [['Merci',.9,.7],[etirer(nm)+' !',.6,.6]] }); }
+
+  function onFollow(d){ const n=d.nickname||d.uniqueId; if(!n) return;
+    announce({prio:3,pre:'BIENVENUE',name:n,avatar:pic(d),act:'S\'ABONNE ! MERCI ➕',voice:[[`Merci pour l'abonnement ${clean(n)} !`,1,.8]]}); }
+
+  // ---------- connexion TikFinity ----------
+  function setStatus(ok){ $('dot').classList.toggle('ok',ok); $('stxt').textContent=ok?'TikFinity connecté':'Connexion TikFinity…';
+    $('status').style.opacity=ok?0:1; }
+  function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(connect,3000); return; }
+    ws.onopen=()=>setStatus(true);
+    ws.onmessage=e=>{ let o; try{o=JSON.parse(e.data);}catch(_){return;} const ev=String(o.event||'').toLowerCase(), d=o.data||{};
+      if(ev==='gift') onGift(d); else if(ev==='like') onLike(d); else if(ev==='follow') onFollow(d); };
+    ws.onclose=()=>{ setStatus(false); setTimeout(connect,3000); }; ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
+  connect();
+
+  // ---------- tests ----------
+  const N=['Lina','Yanis','Sofia','Mehdi','Chloé','Rayan','Inès','Nolan','Jade','Adam'];
+  const SMALL=[['LIVE FEST 26',1],['Envoie-moi un cœur',1],['Rose',1]], BIG=[['Explorateur FEST',99],['FEST Showtime!',2999],['FEST World',9999]];
+  const fakeGift=list=>{ const n=N[Math.random()*N.length|0], g=list[Math.random()*list.length|0]; onGift({uniqueId:n+Math.random(),nickname:n,giftName:g[0],diamondCount:g[1],repeatCount:1,giftType:0}); };
+  addEventListener('keydown',e=>{ const k=e.key.toLowerCase(); const a=audio(); a&&a.resume();
+    if(k==='g') fakeGift(SMALL); if(k==='b') fakeGift(BIG); if(k==='l') onLike({nickname:'Testeur',likeCount:60});
+    if(k==='f') end=Date.now(); if(k==='v') say([['Test de la voix. Et voici...',1,.8],[etirer('Rayan')+' !',.6,.6]],()=>{}); });
+  if(P.get('demo')==='1'){ setInterval(()=>onLike({nickname:N[Math.random()*N.length|0],likeCount:5+(Math.random()*25|0)}),700);
+    setInterval(()=>fakeGift(Math.random()<.2?BIG:SMALL),6000); }
+}
+</script>
+</body>
+</html>
