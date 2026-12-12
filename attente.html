@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Le live commence – compte à rebours</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Écran « Le live commence » (source Lien plein écran, 1080 x 1920, tout en haut).
+     Options d'URL :
+       ?min=5            durée du compte à rebours en minutes (défaut 5, ex. 0.5 = 30 s)
+       ?h=21:30          OU heure de début exacte (ne repart pas à zéro si la source se recharge)
+       ?titre=ARENA%20LIVE   titre affiché
+       ?likes=300        objectif de likes pendant l'attente
+       ?fin=cacher       l'écran disparaît tout seul 8 s après « C'est parti »
+       ?voix=0 ?son=0 ?pseudo=0 ?vol=80   voix / bruitages / pseudos / volume voix
+       ?demo=1           fausses arrivées pour tester
+     Touches : D arrivée test, L likes, G cadeau, + / − ajoute ou retire 1 min, R relance, V test voix, C cache/affiche */
+  html,body{margin:0;height:100%;overflow:hidden;background:#07040f;font-family:"Arial Black",Impact,sans-serif;color:#fff}
+  body.cache{background:transparent}
+  body.cache #bg,body.cache #stage{opacity:0}
+  #bg,#stage{transition:opacity 1.2s}
+  #bg{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 35%,#3a0c5a 0%,#14061f 55%,#050208 100%);overflow:hidden}
+  .spot{position:absolute;top:-20%;width:40vmax;height:140vmax;transform-origin:50% 0;background:linear-gradient(180deg,rgba(255,212,0,.28),transparent 70%);filter:blur(18px);mix-blend-mode:screen}
+  .spot.a{left:5%;animation:sweepA 7s ease-in-out infinite alternate}
+  .spot.b{right:5%;background:linear-gradient(180deg,rgba(255,45,85,.3),transparent 70%);animation:sweepB 6s ease-in-out infinite alternate}
+  .spot.c{left:35%;background:linear-gradient(180deg,rgba(63,208,255,.22),transparent 70%);animation:sweepA 9s ease-in-out infinite alternate-reverse}
+  @keyframes sweepA{from{transform:rotate(-25deg)}to{transform:rotate(20deg)}}
+  @keyframes sweepB{from{transform:rotate(25deg)}to{transform:rotate(-20deg)}}
+  .star{position:absolute;width:4px;height:4px;border-radius:50%;background:#fff;animation:tw 2s ease-in-out infinite}
+  @keyframes tw{50%{opacity:.15}}
+
+  #stage{position:absolute;left:50%;top:50%;width:1080px;height:1920px;transform-origin:center}
+  .stroke{-webkit-text-stroke:3px #000;paint-order:stroke fill}
+
+  #titre{position:absolute;top:70px;left:0;right:0;text-align:center;font-size:120px;letter-spacing:4px;color:#ffd400;-webkit-text-stroke:5px #000;paint-order:stroke fill;
+    text-shadow:0 0 40px #ff2d55,0 0 90px #ff2d55;animation:titre 2.4s ease-in-out infinite}
+  @keyframes titre{50%{transform:scale(1.05)}}
+  #sous{position:absolute;top:230px;left:0;right:0;text-align:center;font-size:44px;letter-spacing:6px}
+  #sous span{display:inline-block;background:#ff2d55;padding:6px 26px;border-radius:40px;border:4px solid #fff;animation:livepulse 1s ease-in-out infinite}
+  @keyframes livepulse{50%{box-shadow:0 0 40px #ff2d55}}
+
+  #ring{position:absolute;left:190px;top:350px;width:700px;height:700px}
+  #ring svg{position:absolute;inset:0;transform:rotate(-90deg);filter:drop-shadow(0 0 24px #ffd400)}
+  #ring .inner{position:absolute;inset:60px;border-radius:50%;background:radial-gradient(circle,#2a0d40,#0b0414 75%);border:6px solid #fff3;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  #lbl{font-size:40px;text-align:center;line-height:1.1}
+  #time{font-size:190px;line-height:1;margin-top:10px;font-variant-numeric:tabular-nums;-webkit-text-stroke:5px #000;paint-order:stroke fill;text-shadow:0 0 30px #ffd400}
+  #ring.urgent #time{color:#ff2d55;animation:beat .5s ease-in-out infinite}
+  @keyframes beat{50%{transform:scale(1.12)}}
+  #big{position:absolute;left:0;right:0;top:520px;text-align:center;font-size:400px;color:#ffd400;-webkit-text-stroke:8px #000;paint-order:stroke fill;opacity:0;pointer-events:none;z-index:5}
+  #big.go{animation:bigN .9s ease-out}
+  @keyframes bigN{0%{opacity:1;transform:scale(2.4)}60%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.8)}}
+
+  /* carte qui tourne : comment jouer */
+  #tease{position:absolute;left:60px;right:60px;top:1100px;height:230px;border-radius:40px;background:linear-gradient(90deg,#ff2d55,#ff8a00,#ff2d55);background-size:200% 100%;
+    animation:flow 3s linear infinite;border:6px solid #fff;display:flex;align-items:center;gap:24px;padding:0 30px;box-sizing:border-box;overflow:hidden;box-shadow:0 0 50px #ff8a0088}
+  @keyframes flow{to{background-position:-200% 0}}
+  #tIco{flex:none;width:170px;height:170px;display:grid;place-items:center;font-size:130px;animation:wob 1s ease-in-out infinite}
+  #tIco img{width:170px;height:170px}
+  @keyframes wob{0%,100%{transform:rotate(-7deg) scale(1)}50%{transform:rotate(7deg) scale(1.12)}}
+  #tTxt{flex:1;min-width:0;transition:opacity .4s}
+  #tTop{font-size:62px;color:#ffd400;-webkit-text-stroke:4px #000;paint-order:stroke fill;white-space:nowrap}
+  #tBot{font-size:40px;-webkit-text-stroke:3px #000;paint-order:stroke fill;line-height:1.1}
+
+  /* compteurs */
+  #stats{position:absolute;left:60px;right:60px;top:1360px;display:flex;gap:24px}
+  .box{flex:1;border-radius:30px;background:rgba(8,8,20,.85);border:5px solid #3fd0ff;padding:16px 20px;text-align:center}
+  .box .n{font-size:72px;line-height:1}
+  .box .t{font-family:Arial,sans-serif;font-weight:900;font-size:28px;margin-top:6px;color:#bfefff}
+  #likeBox{border-color:#ff4d8d}
+  #likeBox .t{color:#ffc0d8}
+  .track{height:26px;border-radius:14px;background:#ffffff22;margin-top:10px;overflow:hidden;border:2px solid #fff}
+  #lFill{height:100%;width:0;background:linear-gradient(90deg,#ff2d55,#ffd400);transition:width .5s}
+
+  /* fil des arrivées */
+  #feedT{position:absolute;left:60px;top:1600px;font-size:36px;color:#ffd400}
+  #feed{position:absolute;left:60px;right:60px;top:1655px;height:220px;overflow:hidden}
+  .arr{display:flex;align-items:center;gap:18px;height:66px;margin-bottom:8px;border-radius:33px;background:rgba(255,255,255,.1);padding:0 22px 0 8px;font-family:Arial,sans-serif;font-weight:900;font-size:32px;
+    animation:slide .5s cubic-bezier(.2,1.4,.4,1)}
+  .arr img,.arr .av{width:54px;height:54px;border-radius:50%;object-fit:cover;border:3px solid #ffd400;background:#000;display:grid;place-items:center;font-size:30px;flex:none}
+  .arr b{color:#ffd400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:560px}
+  .arr.gift{background:linear-gradient(90deg,rgba(255,212,0,.35),rgba(255,45,85,.25))}
+  @keyframes slide{from{transform:translateX(-110%)}to{transform:none}}
+  .heart{position:absolute;font-size:56px;pointer-events:none;animation:up 1.8s ease-out forwards;z-index:4}
+  @keyframes up{from{transform:translateY(0) scale(.6);opacity:1}to{transform:translateY(-420px) scale(1.5);opacity:0}}
+  .conf{position:absolute;top:-40px;width:20px;height:32px;z-index:6;pointer-events:none;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(2000px) rotate(800deg)}}
+  #stage.go #ring{animation:boom .8s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes boom{0%{transform:scale(.4)}100%{transform:scale(1)}}
+
+  #status{position:absolute;right:30px;top:30px;font:700 22px Arial,sans-serif;background:#000a;padding:6px 14px;border-radius:10px;display:flex;align-items:center;gap:8px;transition:opacity .6s}
+  .dot{width:14px;height:14px;border-radius:50%;background:#f44}
+  .dot.ok{background:#3f6}
+</style>
+</head>
+<body>
+<div id="bg"><div class="spot a"></div><div class="spot b"></div><div class="spot c"></div></div>
+<div id="stage">
+  <div id="titre">ARENA LIVE</div>
+  <div id="sous"><span>🔴 ÇA COMMENCE BIENTÔT</span></div>
+
+  <div id="ring">
+    <svg viewBox="0 0 700 700"><circle cx="350" cy="350" r="320" fill="none" stroke="#ffffff22" stroke-width="34"/>
+      <circle id="arc" cx="350" cy="350" r="320" fill="none" stroke="url(#gr)" stroke-width="34" stroke-linecap="round"/>
+      <defs><linearGradient id="gr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd400"/><stop offset="1" stop-color="#ff2d55"/></linearGradient></defs></svg>
+    <div class="inner"><div id="lbl">LE LIVE COMMENCE<br>DANS</div><div id="time">5:00</div></div>
+  </div>
+  <div id="big"></div>
+
+  <div id="tease"><div id="tIco"><img src="livefest.png" alt=""></div><div id="tTxt"><div id="tTop">1 PIÈCE</div><div id="tBot">= TA PHOTO DANS L'ARÈNE !</div></div></div>
+
+  <div id="stats">
+    <div class="box"><div class="n" id="nArr">0</div><div class="t">👋 DÉJÀ LÀ</div></div>
+    <div class="box" id="likeBox"><div class="n" id="nLike">0</div><div class="t">❤️ TAPE L'ÉCRAN : <span id="lGoal">300</span></div><div class="track"><div id="lFill"></div></div></div>
+  </div>
+
+  <div id="feedT">🔥 ILS SONT DÉJÀ LÀ :</div>
+  <div id="feed"></div>
+
+  <div id="status"><span class="dot" id="dot"></span><span id="stxt">Connexion TikFinity…</span></div>
+</div>
+<script src="voix.js"></script>
+<script>
+{
+  const P=new URLSearchParams(location.search);
+  const $=id=>document.getElementById(id);
+  const WS=P.get('ws')||'ws://localhost:21213/';
+  const SON=P.get('son')!=='0';
+  const stage=$('stage');
+  const fit=()=>{ const k=Math.min(innerWidth/1080,innerHeight/1920); stage.style.transform=`translate(-50%,-50%) scale(${k})`; };
+  addEventListener('resize',fit); fit();
+  const fmt=n=>Math.round(n).toLocaleString('fr-FR');
+  if(P.get('titre')) $('titre').textContent=P.get('titre').slice(0,22).toUpperCase();
+  if($('titre').textContent.length>12) $('titre').style.fontSize='86px';
+
+  // étoiles du fond
+  for(let i=0;i<70;i++){ const s=document.createElement('div'); s.className='star'; s.style.left=Math.random()*100+'%'; s.style.top=Math.random()*100+'%'; s.style.animationDelay=Math.random()*2+'s'; s.style.opacity=.3+Math.random()*.7; $('bg').appendChild(s); }
+
+  // ---------- heure de fin ----------
+  function computeEnd(){
+    const h=P.get('h');
+    if(h&&/^\d{1,2}[:h]\d{2}$/.test(h)){ const [H,M]=h.split(/[:h]/).map(Number); const d=new Date(); d.setHours(H,M,0,0); if(d-Date.now()< -3600e3) d.setDate(d.getDate()+1); return d.getTime(); }
+    const min=Math.max(.1,parseFloat(String(P.get('min')||'5').replace(',','.'))||5);
+    return Date.now()+min*60e3; }
+  let END=computeEnd(), TOTAL=Math.max(1,END-Date.now()), finished=false;
+
+  // ---------- sons ----------
+  const AC=()=>Voix.ctx();
+  function tone(f,d,type='sine',v=.2,t0=0){ const a=AC(); if(!a||!SON) return; const t=a.currentTime+t0,o=a.createOscillator(),g=a.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t); g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); o.connect(g).connect(a.destination); o.start(t); o.stop(t+d+.05); }
+  const fanfare=()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.4,'square',.09,i*.13));
+  const ding=()=>{ tone(880,.35,'triangle',.15); tone(1320,.45,'triangle',.08,.07); };
+  function crowd(len=3){ const a=AC(); if(!a||!SON) return; const b=a.createBuffer(1,a.sampleRate*len,a.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/d.length)*.4;
+    const n=a.createBufferSource(),f=a.createBiquadFilter(); n.buffer=b; f.type='bandpass'; f.frequency.value=1100; f.Q.value=.6; n.connect(f).connect(a.destination); n.start(); }
+
+  // ---------- voix : file d'attente (une phrase à la fois) ----------
+  Voix.preload(['att-intro','att-5min','att-1min','att-30s','att-like','att-partage','att-cadeau','att-go','bienvenue','merci','n10','n9','n8','n7','n6','n5','n4','n3','n2','n1']);
+  const vq=[]; let speaking=false;
+  function speak(parts,prio=0){ if(prio<0&&(speaking||vq.length)) return;   // prio<0 : seulement si rien d'autre
+    if(prio>=10){ vq.length=0; } vq.push(parts); pump(); }
+  function pump(){ if(speaking||!vq.length) return; speaking=true; Voix.say(vq.shift()).then(()=>{ speaking=false; setTimeout(pump,300); }); }
+
+  // ---------- carte qui tourne ----------
+  const TEASE=[['img','1 PIÈCE',"= TA PHOTO DANS L'ARÈNE !"],['❤️','TAPE L\'ÉCRAN','LES LIKES SONT GRATUITS !'],['📤','PARTAGE LE LIVE','RAMÈNE TES POTES AU COMBAT !'],['👑','DEVIENS ROI','LE PLUS GROS CADEAU GAGNE !'],['➕','ABONNE-TOI','POUR NE RIEN RATER !']];
+  let ti=0; setInterval(()=>{ ti=(ti+1)%TEASE.length; const t=TEASE[ti]; $('tTxt').style.opacity=0;
+    setTimeout(()=>{ const ic=$('tIco'); ic.innerHTML=''; if(t[0]==='img'){ const im=new Image(); im.src='livefest.png'; ic.appendChild(im); } else ic.textContent=t[0];
+      $('tTop').textContent=t[1]; $('tBot').textContent=t[2]; $('tTxt').style.opacity=1; },400); },6000);
+
+  // ---------- compte à rebours ----------
+  const C=2*Math.PI*320; $('arc').style.strokeDasharray=C;
+  const said=new Set(); let lastTip=Date.now(), tipI=0;
+  function bigNum(n){ const b=$('big'); b.textContent=n; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
+  function tick(){ if(finished) return;
+    const ms=END-Date.now(), s=Math.max(0,Math.ceil(ms/1000));
+    const m=Math.floor(s/60), r=s%60;
+    $('time').textContent=s>=3600?Math.floor(s/3600)+'h'+String(m%60).padStart(2,'0'):m+':'+String(r).padStart(2,'0');
+    $('time').style.fontSize=s>=600?'160px':'190px';
+    $('arc').style.strokeDashoffset=C*(1-Math.min(1,ms/TOTAL));
+    $('ring').classList.toggle('urgent',s<=10&&s>0);
+    const once=(k,fn)=>{ if(!said.has(k)){ said.add(k); fn(); } };
+    if(s===300) once('5m',()=>speak(['att-5min'],5));
+    if(s===60) once('1m',()=>speak(['att-1min'],5));
+    if(s===30) once('30s',()=>speak(['att-30s'],5));
+    if(s<=10&&s>=1) once('n'+s,()=>{ bigNum(s); tone(s<=3?1200:800,.15,'square',.1); speak(['n'+s],10); });
+    if(s>40&&Date.now()-lastTip>75e3){ lastTip=Date.now(); speak([['att-like','att-partage','att-cadeau'][tipI++%3]],-1); }
+    if(s===0) go(); }
+  function go(){ finished=true; $('time').textContent='GO !'; $('lbl').innerHTML='C\'EST<br>PARTI !'; $('ring').classList.remove('urgent');
+    $('sous').innerHTML='<span>🔴 EN DIRECT</span>'; stage.classList.remove('go'); void stage.offsetWidth; stage.classList.add('go');
+    $('arc').style.strokeDashoffset=0; fanfare(); crowd(4); confetti(120); speak(['att-go'],10);
+    if(P.get('fin')==='cacher') setTimeout(()=>document.body.classList.add('cache'),8000); }
+  function restart(){ END=computeEnd(); TOTAL=Math.max(1,END-Date.now()); finished=false; said.clear(); document.body.classList.remove('cache');
+    $('lbl').innerHTML='LE LIVE COMMENCE<br>DANS'; $('sous').innerHTML='<span>🔴 ÇA COMMENCE BIENTÔT</span>'; tick(); }
+  setInterval(tick,250); tick();
+  setTimeout(()=>speak(['att-intro'],1),1500);
+
+  function confetti(n){ const K=['#ffd400','#ff2d55','#3fd0ff','#7cff4d','#fff','#ff8a00'];
+    for(let i=0;i<n;i++){ const c=document.createElement('div'); c.className='conf'; c.style.left=Math.random()*1080+'px'; c.style.background=K[i%K.length];
+      c.style.animationDuration=(2+Math.random()*2)+'s'; c.style.animationDelay=(Math.random()*.8)+'s'; stage.appendChild(c); setTimeout(()=>c.remove(),5200); } }
+
+  // ---------- arrivées, likes, cadeaux ----------
+  const pic=d=>d.profilePictureUrl||(d.userDetails&&d.userDetails.profilePictureUrls&&d.userDetails.profilePictureUrls[0])||null;
+  const arrived=new Set(); let lastWelcome=0;
+  function feedLine(name,avatar,txt,cls){ const f=$('feed'), el=document.createElement('div'); el.className='arr'+(cls?' '+cls:'');
+    if(avatar){ const im=new Image(); im.src=avatar; im.onerror=()=>{ const s=document.createElement('div'); s.className='av'; s.textContent='👤'; im.replaceWith(s); }; el.appendChild(im); }
+    else { const s=document.createElement('div'); s.className='av'; s.textContent='👤'; el.appendChild(s); }
+    const b=document.createElement('b'); b.textContent=name; el.append(b,' '+txt); f.prepend(el); while(f.children.length>3) f.lastChild.remove(); }
+  function onJoin(d){ const id=d.uniqueId||d.userId||d.nickname; if(!id||arrived.has(id)) return; arrived.add(id);
+    const name=d.nickname||d.uniqueId; $('nArr').textContent=fmt(arrived.size); feedLine(name,pic(d),'est arrivé 👋');
+    if(!finished&&Date.now()-lastWelcome>9000&&END-Date.now()>12000){ lastWelcome=Date.now(); speak(['bienvenue',{nom:name}],-1); } }
+  let likes=0, GOAL=Math.max(50,+P.get('likes')||300); const STEP=GOAL;
+  function drawLikes(){ $('nLike').textContent=fmt(likes); $('lGoal').textContent=fmt(GOAL); $('lFill').style.width=Math.min(100,likes/GOAL*100)+'%'; }
+  function onLike(d){ likes+=Math.max(1,+(d.likeCount||1)); onJoin(d);
+    const h=document.createElement('div'); h.className='heart'; h.textContent=['❤️','💖','💗','🩷'][Math.random()*4|0];
+    h.style.left=(560+Math.random()*420)+'px'; h.style.top='1450px'; stage.appendChild(h); setTimeout(()=>h.remove(),1900);
+    if(likes>=GOAL){ GOAL+=STEP; ding(); confetti(30); } drawLikes(); }
+  drawLikes();
+  const streaks=new Map();
+  function onGift(d){ const id=d.uniqueId||d.userId||d.nickname; if(!id) return; onJoin(d);
+    const gname=d.giftName||(d.giftDetails&&d.giftDetails.giftName)||'un cadeau';
+    if(d.giftType===1&&!d.repeatEnd){ if(streaks.has(id+gname)) return; streaks.set(id+gname,1); } else streaks.delete(id+gname);
+    const name=d.nickname||d.uniqueId; feedLine(name,pic(d),'envoie '+gname+' 🎁','gift'); ding(); confetti(25);
+    speak(['merci',{nom:name,etire:true}],2); }
+  function onFollow(d){ onJoin(d); feedLine(d.nickname||d.uniqueId||'?',pic(d),'s\'abonne ➕'); }
+
+  // ---------- connexion TikFinity ----------
+  function setStatus(ok){ $('dot').classList.toggle('ok',ok); $('stxt').textContent=ok?'TikFinity connecté':'Connexion TikFinity…'; $('status').style.opacity=ok?0:1; }
+  function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(connect,3000); return; }
+    ws.onopen=()=>setStatus(true);
+    ws.onmessage=e=>{ let o; try{o=JSON.parse(e.data);}catch(_){return;} const ev=String(o.event||'').toLowerCase(), d=o.data||{};
+      if(ev==='member') onJoin(d); else if(ev==='like') onLike(d); else if(ev==='gift') onGift(d); else if(ev==='follow') onFollow(d);
+      else if(ev==='chat'||ev==='share'||ev==='social') onJoin(d); };
+    ws.onclose=()=>{ setStatus(false); setTimeout(connect,3000); }; ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
+  connect();
+
+  // ---------- tests ----------
+  const N=['Lina','Yanis','Sofia','Mehdi','Chloé','Rayan','Inès','Nolan','Jade','Adam','Léa','Hugo'];
+  const fake=()=>{ const n=N[Math.random()*N.length|0]; return {uniqueId:n+Math.random(),nickname:n}; };
+  addEventListener('keydown',e=>{ const k=e.key.toLowerCase();
+    if(k==='d') onJoin(fake()); if(k==='l') onLike({...fake(),likeCount:40}); if(k==='g') onGift({...fake(),giftName:'LIVE FEST 26',giftType:0});
+    if(k==='+'||k==='=') { END+=60e3; TOTAL+=60e3; } if(k==='-') END=Math.max(Date.now()+5e3,END-60e3);
+    if(k==='r') restart(); if(k==='v') speak(['test','bienvenue',{nom:'Rayan'}],10); if(k==='c') document.body.classList.toggle('cache'); });
+  if(P.get('demo')==='1'){ setInterval(()=>onJoin(fake()),2500); setInterval(()=>onLike({...fake(),likeCount:5+(Math.random()*20|0)}),900); setInterval(()=>onGift({...fake(),giftName:'LIVE FEST 26',giftType:0}),15000); }
+}
+</script>
+</body>
+</html>
