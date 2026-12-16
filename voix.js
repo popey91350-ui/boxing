@@ -83,6 +83,13 @@ window.Voix = (() => {
     await localName(txt);
   }
 
+  // phrase libre (pas de limite à 24 caractères comme les pseudos)
+  async function sayText(txt) {
+    txt = String(txt || '').replace(/[^\p{L}\p{N} ,.!?'’-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 140); if (!txt) return;
+    if (await onlineName(txt)) return;
+    await localName(txt);
+  }
+
   // ancienne voix du navigateur (option ?voix=navigateur)
   let navVoice = null;
   if ('speechSynthesis' in window) { const pick = () => { navVoice = (speechSynthesis.getVoices() || []).find(v => v.lang && v.lang.startsWith('fr')) || null; }; pick(); speechSynthesis.onvoiceschanged = pick; }
@@ -92,12 +99,13 @@ window.Voix = (() => {
        'nom-de-fichier'            phrase pré-enregistrée (voix/nom-de-fichier.mp3)
        {nom:'Rayan', etire:true}   pseudo prononcé (étiré façon présentateur)
        {texte:'…'}                 seulement pour la voix navigateur (ignoré sinon)
+       {dire:'…'}                  phrase libre (voix Google en ligne, sinon voix intégrée)
      Renvoie une promesse terminée quand tout est dit. */
   async function say(parts) {
     if (MODE === 'off') return new Promise(ok => setTimeout(ok, 2200));
     for (const p of parts) {
-      if (MODE === 'nav') { await navSay(typeof p === 'string' ? (TXT[p] || '') : p.nom ? (p.etire ? etirer(clean(p.nom)) : clean(p.nom)) : p.texte || ''); continue; }
-      try { if (typeof p === 'string') await playFile(p); else if (p.nom) await playName(p.nom, p.etire); } catch (e) {}
+      if (MODE === 'nav') { await navSay(typeof p === 'string' ? (TXT[p] || '') : p.nom ? (p.etire ? etirer(clean(p.nom)) : clean(p.nom)) : p.dire || p.texte || ''); continue; }
+      try { if (typeof p === 'string') await playFile(p); else if (p.nom) await playName(p.nom, p.etire); else if (p.dire) await sayText(p.dire); } catch (e) {}
     }
   }
   // textes des fichiers (pour la voix navigateur)
@@ -113,5 +121,5 @@ window.Voix = (() => {
 
   if (P.get('testvoix') === '1') setTimeout(() => say(['test', 'et-voici', { nom: 'Rayan', etire: true }]), 3000);
 
-  return { say, preload, ctx, playFile, playName, mode: MODE };
+  return { say, preload, ctx, playFile, playName, sayText, mode: MODE };
 })();
