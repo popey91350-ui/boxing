@@ -27,7 +27,7 @@
   .g{flex:1;min-height:0;border-radius:24px;background:rgba(0,0,0,.25);border:4px solid rgba(255,255,255,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:transform .2s,background .2s}
   .g.on{background:rgba(255,225,74,.45);transform:scale(1.05);border-color:#ffe14a}
   .top{display:flex;align-items:center;gap:10px}
-  .img{width:64px;height:64px;flex:none;background:center/contain no-repeat;display:grid;place-items:center;font-size:52px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
+  .img{width:78px;height:78px;flex:none;display:grid;place-items:center;font-family:'Luckiest Guy',cursive;font-size:26px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
   .nm{font-size:21px;font-weight:800;line-height:1.05;text-shadow:0 2px 0 rgba(0,0,0,.4);max-width:200px}
   .cost{font-family:'Luckiest Guy',cursive;font-size:19px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffe14a;text-shadow:0 2px 0 rgba(0,0,0,.45)}
   .act{margin-top:4px;padding:0 14px;border-radius:16px;font-family:'Luckiest Guy',cursive;font-size:26px;line-height:38px;text-shadow:0 3px 0 rgba(0,0,0,.35);white-space:nowrap}
@@ -39,7 +39,7 @@
 <body>
 <div id="stage">
   <div class="card">
-    <div id="title">🎁 CADEAUX</div>
+    <div id="title">CADEAUX</div>
     <div id="sub">ENVOIE = ÇA ARRIVE !</div>
     <div id="list"></div>
   </div>
@@ -49,12 +49,12 @@
   // ====== LISTE À RÉGLER : nom du cadeau (comme dans TikFinity), prix, action, emoji, couleur ======
   // type : 'gift' (cadeau, nom exact comme dans TikFinity), 'follow', 'share' (partage), 'subscribe' (abonnement), 'like'
   const GIFTS=[
-    {type:'gift',      nom:'Envoie-moi un cœur', prix:'CADEAU',  action:'TURBO',           emoji:'💗', couleur:'#ff2d6f'},
-    {type:'gift',      nom:'GG',                 prix:'CADEAU',  action:'BOUCLIER',        emoji:'🛡️', couleur:'#18a957'},
-    {type:'gift',      nom:'GOAT',               prix:'CADEAU',  action:'PLUIE DE PIÈCES', emoji:'🐐', couleur:'#ff9000'},
-    {type:'follow',    nom:'Suis-moi',           prix:'GRATUIT', action:"FEU D'ARTIFICE",  emoji:'➕', couleur:'#e0245e'},
-    {type:'share',     nom:'Partage le live',    prix:'GRATUIT', action:'SAUT DU VÉLO',    emoji:'🔁', couleur:'#00a3e0'},
-    {type:'subscribe', nom:'Abonnement',         prix:'⭐ ABONNÉ', action:'PROUT BOOST 💨', emoji:'⭐', couleur:'#8e2de2'},
+    {type:'gift',      nom:'Envoie-moi un cœur', prix:'1 PIÈCE', img:'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/d56945782445b0b8c8658ed44f894c7b~tplv-obj.webp',  action:'TURBO',           emoji:'❤', couleur:'#ff2d6f'},
+    {type:'gift',      nom:'GG',                 prix:'1 PIÈCE', img:'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/3f02fa9594bd1495ff4e8aa5ae265eef~tplv-obj.webp',  action:'BOUCLIER',        emoji:'GG', couleur:'#18a957'},
+    {type:'gift',      nom:'GOAT',               prix:'1 PIÈCE', img:'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/48dd683750b0ca6d18befbeececb6116.png~tplv-obj.webp',  action:'PLUIE DE PIÈCES', emoji:'GOAT', couleur:'#ff9000'},
+    {type:'follow',    nom:'Suis-moi',           prix:'GRATUIT', action:"FEU D'ARTIFICE",  emoji:'', svg:'follow', couleur:'#e0245e'},
+    {type:'share',     nom:'Partage le live',    prix:'GRATUIT', action:'SAUT DU VÉLO',    emoji:'', svg:'share', couleur:'#00a3e0'},
+    {type:'subscribe', nom:'Abonnement',         prix:'ABONNÉ', action:'PROUT BOOST', emoji:'', svg:'subscribe', couleur:'#8e2de2'},
   ];
   // ================================================================================================
   const P=new URLSearchParams(location.search);
@@ -73,8 +73,12 @@
     d.querySelector('.cost').textContent=g.prix;
     const a=d.querySelector('.act'); a.textContent=g.action; a.style.background=g.couleur;
     $('list').appendChild(d); return d; });
-  function drawPics(){ GIFTS.forEach((g,i)=>{ const im=els[i].querySelector('.img'), u=pics[norm(g.nom)];
-    if(u&&g.type==='gift'){ im.style.backgroundImage=`url("${encodeURI(u)}")`; im.textContent=''; } else { im.style.backgroundImage=''; im.textContent=g.emoji; } }); }
+  const SVG={'follow':'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3.5-6 7-6s7 2 7 6"/><path d="M19 8v6M16 11h6"/></svg>', 'share':'<svg viewBox="0 0 24 24" fill="#fff"><path d="M14 4l8 7-8 7v-4.2C8.5 13.8 5 15.5 2 20c.8-6 4-11.2 12-12.2V4z"/></svg>', 'subscribe':'<svg viewBox="0 0 24 24" fill="#ffe14a" stroke="#b35c00" stroke-width="1.2" stroke-linejoin="round"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.2 6.1 20.5l1.3-6.6L2.5 9.3l6.6-.8z"/></svg>'};
+  function drawPics(){ GIFTS.forEach((g,i)=>{ const box=els[i].querySelector('.img'), u=g.type==='gift'&&(pics[norm(g.nom)]||g.img);
+    box.textContent=''; box.style.backgroundImage='';
+    if(u){ const im=new Image(); im.style.cssText='width:100%;height:100%;object-fit:contain'; im.onerror=()=>{ box.textContent=g.emoji; }; im.src=u; box.appendChild(im); }
+    else if(g.svg) box.innerHTML=`<div style="width:58px;height:58px;border-radius:50%;background:${g.couleur};border:4px solid #fff;display:grid;place-items:center;box-shadow:0 3px 0 rgba(0,0,0,.35)"><div style="width:32px;height:32px">${SVG[g.svg]}</div></div>`;
+    else box.textContent=g.emoji; }); }
   drawPics();
 
   const timers=new Map();
