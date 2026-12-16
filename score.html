@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bannière score – tapotages & cadeaux</title>
+<!--
+  Bannière de score pour le live (thème course à vélo, ex. Roblox BIKE RUSH).
+  Connectée à TikFinity (Client Event API, ws://localhost:21213/).
+  Source « Lien » dans TikTok LIVE Studio : 1080 x 390.
+  Réglages dans l'adresse :
+    ?likes=1000       objectif de tapotages (repart plus haut à chaque palier)
+    ?pieces=500       objectif de pièces (cadeaux)
+    ?heures=4         remise à zéro auto si plus rien depuis X heures (= nouveau live)
+    ?reset=1          remet tout à zéro au chargement
+    ?titre=BIKE%20RUSH  texte du titre
+    ?demo=1           faux tapotages et cadeaux pour tester
+  Touches test : L tapotages, G cadeau, B gros cadeau, R remise à zéro
+-->
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@700;800&display=swap');
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+  #stage{position:absolute;left:50%;top:50%;width:1080px;height:390px;transform-origin:center;font-family:'Baloo 2',system-ui,sans-serif;color:#fff}
+  .card{position:absolute;inset:8px;border-radius:34px;background:linear-gradient(180deg,#1b8cff 0%,#0a4fd6 100%);
+    box-shadow:0 10px 0 #06318a,0 18px 30px rgba(0,0,0,.45);border:6px solid #fff;overflow:hidden}
+  .card:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 30px,transparent 30px 60px);animation:slide 3s linear infinite}
+  @keyframes slide{to{background-position:139px 0}}
+  #title{position:absolute;left:0;right:0;top:6px;text-align:center;font-family:'Luckiest Guy',cursive;font-size:46px;letter-spacing:2px;
+    color:#ffe14a;text-shadow:0 4px 0 #b35c00,0 0 18px rgba(255,200,0,.6);z-index:2}
+  .row{position:absolute;left:26px;right:26px;height:112px;z-index:2}
+  #rowL{top:66px} #rowG{top:190px}
+  .ico{position:absolute;left:0;top:6px;width:100px;height:100px;border-radius:24px;display:grid;place-items:center;font-size:58px;border:5px solid #fff;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+  #rowL .ico{background:#ff3d7f} #rowG .ico{background:#ffb300}
+  .lab{position:absolute;left:118px;top:0;font-size:27px;font-weight:800;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+  .lab b{color:#ffe14a}
+  .num{position:absolute;right:0;top:-6px;font-family:'Luckiest Guy',cursive;font-size:50px;text-shadow:0 4px 0 rgba(0,0,0,.35);transition:transform .15s}
+  .num.pop{transform:scale(1.25)}
+  .road{position:absolute;left:118px;right:0;top:46px;height:48px;border-radius:24px;background:#2b2f3a;border:4px solid #fff;overflow:hidden;box-shadow:inset 0 4px 0 rgba(0,0,0,.4)}
+  .road:after{content:'';position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;background:repeating-linear-gradient(90deg,#fff 0 26px,transparent 26px 52px);opacity:.55}
+  .fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:20px;transition:width .5s cubic-bezier(.2,1.4,.4,1)}
+  #rowL .fill{background:linear-gradient(90deg,#ff5f9e,#ff2d6f)} #rowG .fill{background:linear-gradient(90deg,#ffd54a,#ff9800)}
+  .bike{position:absolute;top:-8px;font-size:46px;transform:scaleX(-1);transition:left .5s cubic-bezier(.2,1.4,.4,1);z-index:3;filter:drop-shadow(0 3px 0 rgba(0,0,0,.4))}
+  .flag{position:absolute;right:6px;top:2px;font-size:34px;z-index:3}
+  .goal{position:absolute;right:56px;top:6px;font-size:24px;font-weight:800;z-index:3;text-shadow:0 2px 0 #000}
+  #foot{position:absolute;left:26px;right:26px;bottom:14px;height:40px;display:flex;gap:14px;z-index:2}
+  .chip{flex:1;background:rgba(0,0,0,.28);border-radius:20px;padding:0 16px;font-size:23px;font-weight:800;line-height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chip span{color:#ffe14a}
+  #boom{position:absolute;inset:8px;border-radius:34px;display:grid;place-items:center;text-align:center;font-family:'Luckiest Guy',cursive;font-size:64px;line-height:1.05;
+    color:#fff;text-shadow:0 5px 0 #b3003c;background:radial-gradient(circle,#ff4f8b 0%,#d6005a 70%);border:6px solid #fff;z-index:9;opacity:0;transform:scale(.6);pointer-events:none;transition:all .3s}
+  #boom.on{opacity:1;transform:scale(1)}
+  #boom small{display:block;font-size:34px;color:#ffe14a;text-shadow:0 3px 0 #000}
+  .cf{position:absolute;top:-20px;width:14px;height:22px;z-index:10;border-radius:3px;animation:fall 1.8s linear forwards}
+  @keyframes fall{to{transform:translateY(420px) rotate(720deg);opacity:.2}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="card">
+    <div id="title">🚲 BIKE RUSH 🚲</div>
+    <div class="row" id="rowL">
+      <div class="ico">👆</div>
+      <div class="lab">TAPOTAGES <b>TAPE L'ÉCRAN !</b></div>
+      <div class="num" id="nL">0</div>
+      <div class="road"><div class="fill" id="fL"></div><div class="goal" id="gL"></div><div class="flag">🏁</div><div class="bike" id="bL">🚴</div></div>
+    </div>
+    <div class="row" id="rowG">
+      <div class="ico">🎁</div>
+      <div class="lab">CADEAUX <b>EN PIÈCES</b></div>
+      <div class="num" id="nG">0</div>
+      <div class="road"><div class="fill" id="fG"></div><div class="goal" id="gG"></div><div class="flag">🏆</div><div class="bike" id="bG">🚵</div></div>
+    </div>
+    <div id="foot">
+      <div class="chip" id="cL">👆 Top tapoteur : <span>—</span></div>
+      <div class="chip" id="cG">👑 Top cadeau : <span>—</span></div>
+    </div>
+  </div>
+  <div id="boom"></div>
+</div>
+<script>
+{
+  const P=new URLSearchParams(location.search);
+  const WS=P.get('ws')||'ws://localhost:21213/';
+  const L0=Math.max(50,+P.get('likes')||1000), G0=Math.max(10,+P.get('pieces')||500);
+  const RESET_H=+(P.get('heures')||4), KEY='score-bike-v1';
+  if(P.get('titre')) document.getElementById('title').textContent=P.get('titre');
+  const $=id=>document.getElementById(id);
+  const stage=$('stage');
+  const fit=()=>{ const k=Math.min(innerWidth/1080,innerHeight/390); stage.style.transform=`translate(-50%,-50%) scale(${k})`; };
+  addEventListener('resize',fit); fit();
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const fmt=n=>Math.round(n).toLocaleString('fr-FR');
+
+  // ---------- données (gardées si la source est rechargée) ----------
+  const fresh=()=>({likes:0,coins:0,gL:L0,gG:G0,tap:{},don:{},lastAt:0});
+  let S=fresh();
+  try{ const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&s.tap) S=s; }catch(e){}
+  if(P.get('reset')==='1'||(S.lastAt&&Date.now()-S.lastAt>RESET_H*3600e3)) S=fresh();
+  const save=()=>{ S.lastAt=Date.now(); try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} };
+
+  function best(o){ let k=null,v=0; for(const n in o) if(o[n]>v){v=o[n];k=n;} return k?[k,v]:null; }
+  function bar(f,b,g,v,goal){ const p=Math.min(100,v/goal*100); $(f).style.width=p+'%'; $(b).style.left=`calc(${p}% - ${p*0.5}px)`; $(g).textContent=fmt(goal); }
+  function pop(id){ const e=$(id); e.classList.add('pop'); setTimeout(()=>e.classList.remove('pop'),150); }
+  function draw(){
+    $('nL').textContent=fmt(S.likes); $('nG').textContent=fmt(S.coins)+' 🪙';
+    bar('fL','bL','gL',S.likes,S.gL); bar('fG','bG','gG',S.coins,S.gG);
+    const t=best(S.tap), d=best(S.don);
+    $('cL').innerHTML='👆 Top tapoteur : <span>'+(t?esc(t[0])+' ('+fmt(t[1])+')':'—')+'</span>';
+    $('cG').innerHTML='👑 Top cadeau : <span>'+(d?esc(d[0])+' ('+fmt(d[1])+' 🪙)':'—')+'</span>';
+  }
+
+  // ---------- fête quand un objectif est atteint ----------
+  const queue=[]; let busy=false;
+  function celebrate(html){ queue.push(html); if(!busy) next(); }
+  function next(){ const h=queue.shift(); if(!h){busy=false;return;} busy=true;
+    const b=$('boom'); b.innerHTML=h; b.classList.add('on'); confetti();
+    setTimeout(()=>{ b.classList.remove('on'); setTimeout(next,400); },3200); }
+  function confetti(){ const C=['#ffe14a','#ff3d7f','#3dd6ff','#7dff5a','#fff'];
+    for(let i=0;i<70;i++){ const c=document.createElement('div'); c.className='cf';
+      c.style.left=Math.random()*1080+'px'; c.style.background=C[i%C.length]; c.style.animationDelay=Math.random()*.6+'s';
+      stage.appendChild(c); setTimeout(()=>c.remove(),2600); } }
+  function checkGoals(who){
+    while(S.likes>=S.gL){ const g=S.gL; S.gL=g+Math.max(L0,Math.round(g*0.5/50)*50);
+      celebrate(`${fmt(g)} TAPOTAGES !<small>${who.l?'Merci '+esc(who.l)+' ! ':''}Prochain : ${fmt(S.gL)}</small>`); }
+    while(S.coins>=S.gG){ const g=S.gG; S.gG=g+Math.max(G0,Math.round(g*0.5/10)*10);
+      celebrate(`${fmt(g)} PIÈCES !<small>${who.g?'Merci '+esc(who.g)+' ! ':''}Prochain : ${fmt(S.gG)}</small>`); }
+  }
+
+  // ---------- événements TikFinity ----------
+  const name=d=>d.nickname||d.uniqueId||'Anonyme';
+  function onLike(d){ const n=Math.max(1,+(d.likeCount||1)), who=name(d);
+    S.likes+=n; S.tap[who]=(S.tap[who]||0)+n; pop('nL'); checkGoals({l:who}); save(); draw(); }
+  const streaks=new Map();
+  function onGift(d){ const who=name(d), id=d.userId||d.uniqueId||who;
+    const unit=+(d.diamondCount ?? (d.giftDetails&&d.giftDetails.diamondCount) ?? 1)||1, rc=+(d.repeatCount||1);
+    const key=id+'|'+(d.giftId||d.giftName)+'|'+(d.groupId||'');
+    let delta=rc;
+    if(d.giftType===1){ const prev=streaks.get(key)||0; delta=Math.max(0,rc-prev); if(d.repeatEnd) streaks.delete(key); else streaks.set(key,rc); }
+    if(!delta) return;
+    const c=unit*delta; S.coins+=c; S.don[who]=(S.don[who]||0)+c; pop('nG'); checkGoals({g:who}); save(); draw(); }
+
+  function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(connect,3000); return; }
+    ws.onmessage=e=>{ let o; try{o=JSON.parse(e.data);}catch(_){return;} const ev=(o.event||'').toLowerCase(), d=o.data||{};
+      if(ev==='like') onLike(d); else if(ev==='gift') onGift(d); };
+    ws.onclose=()=>setTimeout(connect,3000); ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
+  connect();
+
+  // ---------- tests ----------
+  const N=['Lea_75','MaxRider','Sofiane','Ines.bzh','Tom_TTV','Yasmine'];
+  const rn=()=>N[Math.random()*N.length|0];
+  addEventListener('keydown',e=>{ const k=e.key.toLowerCase();
+    if(k==='l') onLike({nickname:rn(),likeCount:40});
+    if(k==='g') onGift({nickname:rn(),giftName:'Rose',diamondCount:1,repeatCount:5,giftType:0});
+    if(k==='b') onGift({nickname:rn(),giftName:'Lion',diamondCount:299,repeatCount:1,giftType:0});
+    if(k==='r'){ S=fresh(); save(); draw(); } });
+  if(P.get('demo')==='1'){
+    setInterval(()=>onLike({nickname:rn(),likeCount:5+(Math.random()*25|0)}),500);
+    setInterval(()=>onGift({nickname:rn(),giftName:'Rose',diamondCount:[1,1,5,10,99][Math.random()*5|0],repeatCount:1,giftType:0}),1800); }
+  draw();
+}
+</script>
+</body>
+</html>
