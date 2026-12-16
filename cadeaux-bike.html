@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Cadeaux = actions – BIKE RUSH</title>
+<!--
+  Tableau « quel cadeau envoyer = quelle action » pour BIKE RUSH (Roblox + TikFinity).
+  Même style que score.html et classement-bike.html.
+  Source « Lien » dans TikTok LIVE Studio : bande verticale (ex. 180 x 480).
+  La liste des cadeaux se règle dans GIFTS juste en dessous.
+  Quand un cadeau de la liste arrive (via TikFinity, ws://localhost:21213/), sa ligne s'allume
+  et affiche le pseudo. L'image du cadeau est prise automatiquement du message TikFinity.
+  ?demo=1  fait clignoter les lignes pour tester.
+-->
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Baloo+2:wght@700;800&display=swap');
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+  #stage{position:absolute;left:50%;top:50%;width:360px;height:960px;transform-origin:center;font-family:'Baloo 2',system-ui,sans-serif;color:#fff}
+  .card{position:absolute;inset:6px;border-radius:36px;background:linear-gradient(180deg,#1b8cff 0%,#0a4fd6 100%);
+    box-shadow:0 8px 0 #06318a,0 14px 26px rgba(0,0,0,.45);border:6px solid #fff;overflow:hidden}
+  .card:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.07) 0 30px,transparent 30px 60px);animation:slide 3s linear infinite}
+  @keyframes slide{to{background-position:139px 0}}
+  #title{position:relative;z-index:2;text-align:center;margin-top:14px;font-family:'Luckiest Guy',cursive;font-size:44px;line-height:1;
+    color:#ffe14a;text-shadow:0 4px 0 #b35c00,0 0 18px rgba(255,200,0,.6)}
+  #sub{position:relative;z-index:2;text-align:center;font-family:'Luckiest Guy',cursive;font-size:22px;letter-spacing:1px;margin-top:6px;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+  #list{position:absolute;left:14px;right:14px;top:110px;bottom:14px;display:flex;flex-direction:column;gap:10px;z-index:2}
+  .g{flex:1;min-height:0;border-radius:24px;background:rgba(0,0,0,.25);border:4px solid rgba(255,255,255,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;transition:transform .2s,background .2s}
+  .g.on{background:rgba(255,225,74,.45);transform:scale(1.05);border-color:#ffe14a}
+  .top{display:flex;align-items:center;gap:10px}
+  .img{width:64px;height:64px;flex:none;background:center/contain no-repeat;display:grid;place-items:center;font-size:52px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
+  .nm{font-size:22px;font-weight:800;line-height:1.05;text-shadow:0 2px 0 rgba(0,0,0,.4);max-width:200px}
+  .cost{font-family:'Luckiest Guy',cursive;font-size:20px;color:#ffe14a;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+  .act{margin-top:4px;padding:0 14px;border-radius:16px;font-family:'Luckiest Guy',cursive;font-size:26px;line-height:38px;text-shadow:0 3px 0 rgba(0,0,0,.35);white-space:nowrap}
+  .who{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:18px;font-weight:800;color:#ffe14a;text-shadow:0 2px 0 #000;opacity:0;transition:opacity .2s}
+  .g.on .who{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="card">
+    <div id="title">🎁 CADEAUX</div>
+    <div id="sub">ENVOIE = ÇA ARRIVE !</div>
+    <div id="list"></div>
+  </div>
+</div>
+<script>
+{
+  // ====== LISTE À RÉGLER : nom du cadeau (comme dans TikFinity), prix, action, emoji, couleur ======
+  const GIFTS=[
+    {nom:'Tapotages',  prix:'GRATUIT', action:'TURBO',          emoji:'👆', couleur:'#ff2d6f', like:true},
+    {nom:'Rose',       prix:'1',       action:'ROSES !',        emoji:'🌹', couleur:'#e0245e'},
+    {nom:'Donut',      prix:'30',      action:'PLUIE DE PIÈCES',emoji:'🍩', couleur:'#ff9000'},
+    {nom:'Confettis',  prix:'100',     action:'BOUCLIER',       emoji:'🎊', couleur:'#18a957'},
+    {nom:'Lion',       prix:'29999',   action:'MONSTRE GÉANT',  emoji:'🦁', couleur:'#8e2de2'},
+  ];
+  // ================================================================================================
+  const P=new URLSearchParams(location.search);
+  const WS=P.get('ws')||'ws://localhost:21213/';
+  const $=id=>document.getElementById(id);
+  const stage=$('stage');
+  const fit=()=>{ const k=Math.min(innerWidth/360,innerHeight/960); stage.style.transform=`translate(-50%,-50%) scale(${k})`; };
+  addEventListener('resize',fit); fit();
+  const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+  let pics={}; try{ pics=JSON.parse(localStorage.getItem('cadeaux-bike-pics')||'{}'); }catch(e){}
+
+  const els=GIFTS.map(g=>{
+    const d=document.createElement('div'); d.className='g';
+    d.innerHTML=`<div class="top"><div class="img"></div><div><div class="nm"></div><div class="cost"></div></div></div><div class="act"></div><div class="who"></div>`;
+    d.querySelector('.nm').textContent=g.nom;
+    d.querySelector('.cost').textContent=g.like?g.prix:g.prix+' 🪙';
+    const a=d.querySelector('.act'); a.textContent=g.action; a.style.background=g.couleur;
+    $('list').appendChild(d); return d; });
+  function drawPics(){ GIFTS.forEach((g,i)=>{ const im=els[i].querySelector('.img'), u=pics[norm(g.nom)];
+    if(u&&!g.like){ im.style.backgroundImage=`url("${encodeURI(u)}")`; im.textContent=''; } else { im.style.backgroundImage=''; im.textContent=g.emoji; } }); }
+  drawPics();
+
+  const timers=new Map();
+  function light(i,who){ const d=els[i]; d.querySelector('.who').textContent=who?('merci '+who+' !'):''; d.classList.add('on');
+    clearTimeout(timers.get(i)); timers.set(i,setTimeout(()=>d.classList.remove('on'),2200)); }
+  function onGift(d){ const name=d.giftName||(d.giftDetails&&d.giftDetails.giftName)||''; const n=norm(name);
+    const url=d.giftPictureUrl||(d.giftDetails&&d.giftDetails.giftImage&&d.giftDetails.giftImage.giftPictureUrl);
+    if(n&&url&&pics[n]!==url){ pics[n]=url; try{ localStorage.setItem('cadeaux-bike-pics',JSON.stringify(pics)); }catch(e){} drawPics(); }
+    const i=GIFTS.findIndex(g=>!g.like&&norm(g.nom)===n); if(i>=0) light(i,d.nickname||d.uniqueId); }
+  let lastLike=0;
+  function onLike(d){ const i=GIFTS.findIndex(g=>g.like); if(i>=0&&Date.now()-lastLike>1500){ lastLike=Date.now(); light(i,d.nickname||d.uniqueId); } }
+  function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(connect,3000); return; }
+    ws.onmessage=e=>{ let o; try{o=JSON.parse(e.data);}catch(_){return;} const ev=(o.event||'').toLowerCase(), d=o.data||{};
+      if(ev==='gift') onGift(d); else if(ev==='like') onLike(d); };
+    ws.onclose=()=>setTimeout(connect,3000); ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
+  connect();
+
+  // sans cadeau, une ligne s'allume à tour de rôle pour attirer l'œil
+  let k=0; setInterval(()=>{ if([...els].some(e=>e.classList.contains('on'))) return; const d=els[k++%els.length];
+    d.classList.add('on'); d.querySelector('.who').textContent=''; setTimeout(()=>d.classList.remove('on'),900); },2500);
+  if(P.get('demo')==='1') setInterval(()=>light(Math.random()*GIFTS.length|0,'Lea_75'),1800);
+}
+</script>
+</body>
+</html>
