@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>SNOW WAY – Comment jouer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  /* Panneau « Comment jouer » à placer à côté du jeu Snow Way de TikFinity (source Lien, 600 x 1080).
+     Paramètres : ?nom=Sam  (prénom affiché)  ·  ?fond=0 (fond transparent autour du panneau) */
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:"Arial Black",Impact,sans-serif;color:#fff}
+  .stage{position:absolute;left:50%;top:50%;width:600px;height:1080px;transform-origin:center}
+  .panel{position:absolute;inset:12px;border-radius:30px;overflow:hidden;
+    background:linear-gradient(180deg,#0d2a5c 0%,#123a7a 45%,#0a1e44 100%);
+    border:4px solid #bfeaff;box-shadow:0 0 34px rgba(150,220,255,.55),inset 0 0 40px rgba(150,220,255,.25);
+    display:flex;flex-direction:column;padding:12px 16px 12px;box-sizing:border-box;gap:6px}
+  /* neige qui tombe */
+  .snow{position:absolute;inset:0;pointer-events:none;z-index:0}
+  .snow i{position:absolute;top:-12px;border-radius:50%;background:#fff;opacity:.8;animation:fall linear infinite}
+  @keyframes fall{to{transform:translate(var(--dx),1100px)}}
+  .panel>*:not(.snow){position:relative;z-index:1}
+  /* congère en haut */
+  .cap{position:absolute;left:-10px;right:-10px;top:-6px;height:34px;z-index:2;
+    background:radial-gradient(circle at 20px 0,#fff 26px,transparent 27px) 0 0/54px 34px repeat-x;filter:drop-shadow(0 3px 2px #0005)}
+  h1{margin:12px 0 0;text-align:center;font-size:64px;line-height:.95;letter-spacing:2px;color:#fff;
+    text-shadow:0 0 18px #8fd8ff,0 5px 0 #2a6bb8,0 9px 10px #0008;-webkit-text-stroke:2px #1b4f99}
+  .sub{text-align:center;font-size:23px;line-height:1.15;color:#dff4ff}
+  .sub b{color:#ffe14d}
+  .rule{display:flex;gap:8px}
+  .rule div{flex:1;border-radius:14px;padding:6px 6px;text-align:center;font-size:17px;line-height:1.1;-webkit-text-stroke:.5px #0006}
+  .rule b{display:block;font-size:24px}
+  .r1{background:linear-gradient(#2fb4ff,#1677d6)} .r2{background:linear-gradient(#ff5a7a,#d6234a)}
+  .sec{display:flex;align-items:center;gap:8px;font-size:25px;padding:2px 6px 0;letter-spacing:1px}
+  .sec small{font-family:Arial,sans-serif;font-weight:700;font-size:15px;opacity:.8;letter-spacing:0;margin-left:auto}
+  .sec.neige{color:#bfeaff} .sec.aide{color:#7dffb0}
+  .list{display:flex;flex-direction:column;gap:5px}
+  .row{height:54px;display:flex;align-items:center;gap:12px;border-radius:16px;padding:0 12px 0 8px;
+    background:rgba(255,255,255,.09);border:3px solid transparent;transition:transform .3s,border-color .3s,background .3s}
+  .aideList .row{background:rgba(60,255,150,.10)}
+  .row.on{transform:scale(1.03);border-color:#fff;background:rgba(190,235,255,.22)}
+  .aideList .row.on{border-color:#7dffb0;background:rgba(60,255,150,.22)}
+  .row.flash{animation:flash .9s}
+  @keyframes flash{0%{background:rgba(255,255,255,.8)}}
+  .ico{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:34px;
+    background:radial-gradient(circle at 35% 30%,#fff5,#0000 60%),#0005}
+  .ico img{width:92%;height:92%;object-fit:contain}
+  .txt{min-width:0;flex:1}
+  .gift{font-size:21px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffe14d;-webkit-text-stroke:.6px #000}
+  .coins{font-family:Arial,sans-serif;font-weight:800;font-size:15px;color:#fff;-webkit-text-stroke:0;opacity:.8}
+  .eff{font-size:18px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pow{flex:none;display:flex;gap:2px;font-size:15px}
+  .foot{display:flex;gap:8px;margin-top:auto}
+  .foot div{flex:1;border-radius:14px;background:#0006;padding:6px;text-align:center;font-size:16px;line-height:1.15}
+  .foot b{color:#ffe14d}
+  .last{border-radius:14px;background:#000a;padding:8px 10px;font-size:20px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:1.3em}
+  .last span{color:#ffe14d}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"><div class="panel" id="panel">
+  <div class="snow" id="snow"></div>
+  <div class="cap"></div>
+  <h1>SNOW WAY!</h1>
+  <div class="sub"><b id="n1">Sam</b> déneige la zone avec sa pelle…<br>À TOI de l’ensevelir sous la neige ❄️</div>
+  <div class="rule">
+    <div class="r1">Zone propre pendant<b>10 SECONDES</b>= Sam gagne la zone</div>
+    <div class="r2">Un cadeau pendant le compte<b>STOPPE TOUT !</b>Surtout à la fin 😈</div>
+  </div>
+  <div class="sec neige">❄️ ENSEVELIS <span id="n2">SAM</span><small>plus c’est cher, plus il neige</small></div>
+  <div class="list" id="neige"></div>
+  <div class="sec aide">💪 AIDE <span id="n3">SAM</span><small>pour les vrais fans</small></div>
+  <div class="list aideList" id="aide"></div>
+  <div class="foot">
+    <div>❤️ <b>20 likes</b><br>= 1 petit flocon</div>
+    <div>🎁 <b>Autre cadeau</b><br>= boules de neige</div>
+    <div>🏆 Le <b>roi de la neige</b><br>est affiché à l’écran</div>
+  </div>
+  <div class="last" id="last">❄️ Envoie une Rose pour lancer tes boules de neige !</div>
+</div></div>
+<script>
+{
+  const P=new URLSearchParams(location.search), NOM=(P.get('nom')||'Sam').slice(0,14);
+  document.getElementById('n1').textContent=NOM; document.getElementById('n2').textContent=document.getElementById('n3').textContent=NOM.toUpperCase();
+  const stage=document.getElementById('stage');
+  const fit=()=>{ const k=Math.min(innerWidth/600,innerHeight/1080); stage.style.transform=`translate(-50%,-50%) scale(${k})`; };
+  addEventListener('resize',fit); fit();
+  { const s=document.getElementById('snow'); for(let i=0;i<45;i++){ const e=document.createElement('i'), z=2+Math.random()*5;
+      e.style.cssText=`left:${Math.random()*600}px;width:${z}px;height:${z}px;animation-duration:${6+Math.random()*8}s;animation-delay:${-Math.random()*14}s;--dx:${(Math.random()*80-40)|0}px;opacity:${.3+Math.random()*.6}`; s.appendChild(e);} }
+
+  /* BARÈME (le même que dans TikFinity > Snow Way > Actions).
+     Règle : 1 pièce ≈ 10 000 de neige. Les noms servent à reconnaître le cadeau (FR + EN). */
+  const CDN='https://p16-webcast.tiktokcdn.com/img/';
+  const NEIGE=[
+    {k:'snowball', names:['Rose'], gift:'Rose', coins:'1 pièce', eff:'3 boules de neige', pow:1, ico:'⚪',
+      img:CDN+'maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp'},
+    {k:'flurry', names:['Cornet de crème glacée','Ice Cream Cone','Ice Cream'], gift:'Cornet de glace', coins:'1 pièce', eff:'Petite averse de neige', pow:1, ico:'🌨️',
+      img:CDN+'maliva/webcast-va/968820bc85e274713c795a6aef3f7c67~tplv-obj.webp'},
+    {k:'pile', names:['Parfum','Perfume'], gift:'Parfum', coins:'20 pièces', eff:'Gros TAS devant lui', pow:2, ico:'⛰️',
+      img:CDN+'maliva/webcast-va/20b8f61246c7b6032777bb81bf4ee055~tplv-obj.webp'},
+    {k:'avalanche', names:['Beignet','Doughnut','Donut'], gift:'Beignet', coins:'30 pièces', eff:'AVALANCHE sur le côté', pow:3, ico:'🏔️',
+      img:CDN+'maliva/webcast-va/4e7ad6bdf0a1d860c538f38026d4e812~tplv-obj.webp'},
+    {k:'blizzard', names:['Cœur avec les mains','Coeur avec les mains','Hand Heart'], gift:'Cœur avec les mains', coins:'100 pièces', eff:'BLIZZARD : neige partout', pow:4, ico:'🌪️',
+      img:CDN+'alisg/webcast-sg/resource/374dfe46d5b09ce1db19be06202d34f5.png~tplv-obj.webp'},
+    {k:'mega', names:['Money Gun','Pistolet à billets','Pistolet à argent'], gift:'Money Gun', coins:'500 pièces', eff:'MÉGA VAGUE + ta photo !', pow:5, ico:'🌊',
+      img:CDN+'maliva/webcast-va/e0589e95a2b41970f0f30f6202f5fce6~tplv-obj.webp'},
+  ];
+  const AIDE=[
+    {k:'salt', names:['GG'], gift:'GG', coins:'1 pièce', eff:'SEL : fait fondre autour', pow:1, ico:'🧂',
+      img:CDN+'maliva/webcast-va/3f02fa9594bd1495ff4e8aa5ae265eef~tplv-obj.webp'},
+    {k:'turbo', names:['Cœur avec les doigts','Coeur avec les doigts','Finger Heart'], gift:'Cœur avec les doigts', coins:'5 pièces', eff:'TURBO : pelle géante 10 s', pow:2, ico:'⚡',
+      img:CDN+'maliva/webcast-va/a4c4dc437fd3a6632aba149769491f49.png~tplv-obj.webp'},
+    {k:'blower', names:['Corgi'], gift:'Corgi', coins:'299 pièces', eff:'SOUFFLEUSE pendant 30 s', pow:5, ico:'💨',
+      img:CDN+'maliva/webcast-va/148eef0884fdb12058d1c6897d1e02b9~tplv-obj.webp'},
+  ];
+  const ALL=[...NEIGE,...AIDE];
+  let saved={}; try{ saved=JSON.parse(localStorage.getItem('snow-regles-img')||'{}'); }catch(e){}
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const rowHtml=(r,sym)=>`<div class="row" id="r-${r.k}"><div class="ico" id="i-${r.k}"></div>
+    <div class="txt"><div class="gift">${esc(r.gift)} <span class="coins">${esc(r.coins)}</span></div><div class="eff">${esc(r.eff)}</div></div>
+    <div class="pow">${sym.repeat(r.pow)}</div></div>`;
+  document.getElementById('neige').innerHTML=NEIGE.map(r=>rowHtml(r,'❄️')).join('');
+  document.getElementById('aide').innerHTML=AIDE.map(r=>rowHtml(r,'💚')).join('');
+  function setIcon(r){ const el=document.getElementById('i-'+r.k), src=saved[r.k]||r.img; el.textContent='';
+    const im=new Image(); im.src=src; im.alt=''; im.onerror=()=>{ el.textContent=r.ico; }; el.appendChild(im); }
+  ALL.forEach(setIcon);
+
+  let cur=0; setInterval(()=>{ document.querySelectorAll('.row').forEach((e,i)=>e.classList.toggle('on',i===cur)); cur=(cur+1)%ALL.length; },2200);
+
+  /* TikFinity : affiche la dernière action et met à jour les vraies images des cadeaux */
+  const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+  const last=document.getElementById('last');
+  const WHAT={snowball:'bombarde '+NOM+' de boules de neige ⚪',flurry:'fait neiger sur '+NOM+' 🌨️',pile:'lâche un GROS TAS ⛰️',avalanche:'déclenche une AVALANCHE 🏔️',
+    blizzard:'lance un BLIZZARD 🌪️',mega:'envoie la MÉGA VAGUE 🌊🌊',salt:'jette du sel pour aider '+NOM+' 🧂',turbo:'donne le TURBO à '+NOM+' ⚡',blower:'offre la SOUFFLEUSE 💨'};
+  function show(k,html){ last.innerHTML=html; const row=document.getElementById('r-'+k); if(row){ row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); } }
+  function onMsg(raw){ let o; try{o=JSON.parse(raw);}catch(e){return;} const ev=(o.event||'').toLowerCase(), d=o.data||{};
+    const who=esc(String(d.nickname||d.uniqueId||'Quelqu’un').slice(0,22));
+    if(ev==='gift'){ if(d.giftType===1&&!d.repeatEnd) return; const n=norm(d.giftName);
+      const r=ALL.find(r=>r.names.some(x=>norm(x)===n));
+      const pic=d.giftPictureUrl||(d.giftDetails&&d.giftDetails.giftImage&&d.giftDetails.giftImage.giftPictureUrl);
+      if(r&&pic&&saved[r.k]!==pic){ saved[r.k]=pic; try{localStorage.setItem('snow-regles-img',JSON.stringify(saved));}catch(e){} setIcon(r); }
+      show(r?r.k:'',`<span>${who}</span> ${r?WHAT[r.k]:'lance des boules de neige avec '+esc(d.giftName||'un cadeau')+' 🎁'}`); }
+    else if(ev==='like') show('',`<span>${who}</span> fait tomber des flocons ❤️`); }
+  function connect(){ let ws; try{ ws=new WebSocket(P.get('ws')||'ws://localhost:21213/'); }catch(e){ setTimeout(connect,3000); return; }
+    ws.onmessage=e=>onMsg(e.data); ws.onclose=()=>setTimeout(connect,3000); ws.onerror=()=>{ try{ws.close();}catch(e){} }; }
+  connect();
+  if(P.get('demo')==='1'){ const N=['Lea_75','MaxRider','Sofiane','Ines.bzh','Tom_TTV'];
+    setInterval(()=>{ const r=ALL[Math.random()*ALL.length|0]; onMsg(JSON.stringify({event:'gift',data:{nickname:N[Math.random()*N.length|0],giftName:r.names[0]}})); },2500); }
+}
+</script>
+</body>
+</html>
