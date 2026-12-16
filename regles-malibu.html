@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Comment jouer – Malibu Club</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root{ --rose:#ff2fb3; --cyan:#1ff4ff; --jaune:#ffd23f; --vert:#27e08a; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:transparent;font-family:"Arial Black",system-ui,sans-serif;color:#fff}
+  #stage{position:absolute;left:50%;top:50%;width:600px;height:1080px;transform-origin:0 0}
+  .card{position:absolute;inset:14px;border-radius:30px;border:5px solid var(--rose);padding:22px 22px;
+    background:linear-gradient(#1a0436f2,#3a0b5ef2 60%,#5a0f5af2);box-shadow:0 0 25px var(--rose),inset 0 0 25px #ff2fb355}
+  body.gang .card{border-color:var(--cyan);box-shadow:0 0 25px var(--cyan),inset 0 0 25px #1ff4ff44}
+  h1{text-align:center;font:italic 900 62px/1 "Brush Script MT","Segoe Script",cursive;
+    background:linear-gradient(var(--cyan),#fff 45%,var(--rose));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px var(--rose))}
+  h2{text-align:center;font-size:28px;letter-spacing:3px;margin:4px 0 10px;color:var(--jaune);text-shadow:0 0 10px #000}
+  .how{background:#ffffff14;border-radius:20px;padding:12px 16px;font:700 19px/1.22 Arial,sans-serif;margin-bottom:12px}
+  .how b{color:var(--cyan)}
+  .crit{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .crit span{background:#27e08a2e;border:2px solid var(--vert);border-radius:14px;padding:3px 10px;font:900 18px Arial,sans-serif}
+  .crit span.no{background:#ff3b5c2e;border-color:#ff3b5c}
+  .row{display:flex;align-items:center;gap:14px;padding:4px 8px;border-radius:16px}
+  .row:nth-child(odd){background:#ffffff10}
+  .row img{width:58px;height:58px;object-fit:contain;flex:none;filter:drop-shadow(0 3px 5px #0008)}
+  .gift{font:900 22px/1.1 Arial,sans-serif} .gift small{color:var(--jaune);font-size:17px;margin-left:6px}
+  .eff{font:700 20px/1.15 Arial,sans-serif;color:var(--cyan)}
+  .ex{margin-top:14px;text-align:center;font:italic 700 21px/1.3 Arial,sans-serif;color:#d9fbe9;background:#27e08a22;border:2px dashed var(--vert);border-radius:18px;padding:10px}
+  .foot{position:absolute;left:22px;right:22px;bottom:20px;text-align:center;font:900 21px/1.25 Arial,sans-serif;color:#ffd9f3}
+</style>
+</head>
+<body>
+<div id="stage"><div class="card">
+  <h1 id="t"></h1>
+  <h2>COMMENT JOUER</h2>
+  <div class="how" id="how"></div>
+  <div id="list"></div>
+  <div class="ex" id="ex"></div>
+  <div class="foot" id="foot"></div>
+</div></div>
+<script>
+{
+  const P=new URLSearchParams(location.search);
+  const MODE=(P.get('mode')||(/gang|deep/i.test(location.pathname)?'gang':'malibu')).replace('deepgame','gang')==='gang'?'gang':'malibu';
+  document.body.classList.add(MODE);
+  const stage=document.getElementById('stage');
+  const fit=()=>{ const k=Math.min(innerWidth/600,innerHeight/1080); stage.style.transform=`scale(${k}) translate(-50%,-50%)`; };
+  addEventListener('resize',fit); fit();
+  const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const CDN='https://p16-webcast.tiktokcdn.com/img/';
+  const T={
+    malibu:{ nom:'Malibu Club',
+      how:`1. Envoie une <b>Rose</b> : ta photo fait la queue.<br>2. Devant le videur, <b>écris dans le chat</b> ta tenue ou avec qui tu viens.<br>3. Le videur juge : <b>ENTRÉ</b> ou <b>RECALÉ</b> !`,
+      oui:['👔 Bien sapé','💃 Accompagné','📋 Sur la liste'], non:['🩳 Survêt / claquettes','🙊 Rien écrit = recalé'],
+      eff:{join:'Ta photo fait la queue',charme:'Charme le videur : +10 % de chance',coupe:'Coupe-file : passe devant',sabot:'Balance le client au guichet : −12 %',vip:'PASS VIP : tu entres direct',boss:'Tu deviens le videur (écris OUI / NON)',fete:'Fête générale : toute la file entre'},
+      foot:'❤️ 1000 likes = FÊTE GÉNÉRALE !', ex:'Exemple qui passe :<br>« Costard blanc, mocassins, et je viens avec ma copine »' },
+    gang:{ nom:'Deep Game',
+      how:`1. Envoie une <b>Rose</b> : ta candidature est dans la file.<br>2. Devant le chef, <b>écris dans le chat</b> ta tenue, ton expérience, pourquoi toi.<br>3. Le chef juge : <b>RECRUTÉ</b> ou <b>RECALÉ</b> !`,
+      oui:['🏎️ Expérience (go fast…)','🧥 Tenue','🤝 Loyauté','💪 Talent'], non:['😴 Pas motivé','🙊 Rien écrit = recalé'],
+      eff:{join:'Ta candidature entre dans la file',charme:'Respect du chef : +10 % de chance',coupe:'Coupe-file : passe devant',sabot:'Balance le candidat : −12 %',vip:'PARRAINÉ : recruté direct',boss:'Tu deviens le chef (écris OUI / NON)',fete:'Tout le monde est recruté'},
+      foot:'❤️ 1000 likes = RECRUTEMENT GÉNÉRAL !', ex:'Exemple qui passe :<br>« 10 go fast sans me faire prendre, blouson en cuir, je balance jamais »' },
+  }[MODE];
+  // mêmes cadeaux que le jeu (malibu.html)
+  const GIFTS=[
+    {k:'join',  nom:'Rose', prix:'1', img:CDN+'maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp'},
+    {k:'charme',nom:'Envoie-moi un cœur', prix:'1', img:CDN+'maliva/webcast-va/d56945782445b0b8c8658ed44f894c7b~tplv-obj.webp'},
+    {k:'coupe', nom:'GG', prix:'1', img:CDN+'maliva/webcast-va/3f02fa9594bd1495ff4e8aa5ae265eef~tplv-obj.webp'},
+    {k:'sabot', nom:'GOAT', prix:'1', img:CDN+'maliva/webcast-va/resource/48dd683750b0ca6d18befbeececb6116.png~tplv-obj.webp'},
+    {k:'vip',   nom:'Explorateur FEST', prix:'99', img:CDN+'alisg/webcast-sg/resource/bbc20119febe901ad92142bbeee58d20.png~tplv-obj.webp'},
+    {k:'boss',  nom:'FEST Showtime!', prix:'2 999', img:CDN+'alisg/webcast-sg/resource/b4b66f3dbd21d8363ad934b8e40a8908.png~tplv-obj.webp'},
+    {k:'fete',  nom:'FEST World', prix:'9 999', img:CDN+'alisg/webcast-sg/resource/68a216f3fc9632aa6a4472f866101eaa.png~tplv-obj.webp'},
+  ];
+  let imgs={}; try{ imgs=JSON.parse(localStorage.getItem('malibu-img')||'{}'); }catch(e){}
+  document.getElementById('t').textContent=P.get('nom')||T.nom;
+  document.getElementById('how').innerHTML=T.how+'<div class="crit">'+T.oui.map(x=>`<span>✔ ${esc(x)}</span>`).join('')+T.non.map(x=>`<span class="no">✘ ${esc(x)}</span>`).join('')+'</div>';
+  document.getElementById('list').innerHTML=GIFTS.map(g=>`<div class="row"><img src="${esc(imgs[g.k]||g.img)}" alt="">
+    <div><div class="gift">${esc(g.nom)}<small>${esc(g.prix)} 🪙</small></div><div class="eff">${esc(T.eff[g.k])}</div></div></div>`).join('');
+  document.getElementById('foot').textContent=T.foot; document.getElementById('ex').innerHTML=T.ex;
+}
+</script>
+</body>
+</html>
