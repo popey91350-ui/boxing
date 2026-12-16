@@ -28,11 +28,12 @@
   .g.on{background:rgba(255,225,74,.45);transform:scale(1.05);border-color:#ffe14a}
   .top{display:flex;align-items:center;gap:10px}
   .img{width:64px;height:64px;flex:none;background:center/contain no-repeat;display:grid;place-items:center;font-size:52px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
-  .nm{font-size:22px;font-weight:800;line-height:1.05;text-shadow:0 2px 0 rgba(0,0,0,.4);max-width:200px}
-  .cost{font-family:'Luckiest Guy',cursive;font-size:20px;color:#ffe14a;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+  .nm{font-size:21px;font-weight:800;line-height:1.05;text-shadow:0 2px 0 rgba(0,0,0,.4);max-width:200px}
+  .cost{font-family:'Luckiest Guy',cursive;font-size:19px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffe14a;text-shadow:0 2px 0 rgba(0,0,0,.45)}
   .act{margin-top:4px;padding:0 14px;border-radius:16px;font-family:'Luckiest Guy',cursive;font-size:26px;line-height:38px;text-shadow:0 3px 0 rgba(0,0,0,.35);white-space:nowrap}
   .who{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font-size:18px;font-weight:800;color:#ffe14a;text-shadow:0 2px 0 #000;opacity:0;transition:opacity .2s}
-  .g.on .who{opacity:1}
+  .who{display:none}
+  .g.on .cost{color:#fff;text-shadow:0 2px 0 #b35c00}
 </style>
 </head>
 <body>
@@ -46,12 +47,14 @@
 <script>
 {
   // ====== LISTE À RÉGLER : nom du cadeau (comme dans TikFinity), prix, action, emoji, couleur ======
+  // type : 'gift' (cadeau, nom exact comme dans TikFinity), 'follow', 'share' (partage), 'subscribe' (abonnement), 'like'
   const GIFTS=[
-    {nom:'Tapotages',  prix:'GRATUIT', action:'TURBO',          emoji:'👆', couleur:'#ff2d6f', like:true},
-    {nom:'Rose',       prix:'1',       action:'ROSES !',        emoji:'🌹', couleur:'#e0245e'},
-    {nom:'Donut',      prix:'30',      action:'PLUIE DE PIÈCES',emoji:'🍩', couleur:'#ff9000'},
-    {nom:'Confettis',  prix:'100',     action:'BOUCLIER',       emoji:'🎊', couleur:'#18a957'},
-    {nom:'Lion',       prix:'29999',   action:'MONSTRE GÉANT',  emoji:'🦁', couleur:'#8e2de2'},
+    {type:'gift',      nom:'Envoie-moi un cœur', prix:'CADEAU',  action:'TURBO',           emoji:'💗', couleur:'#ff2d6f'},
+    {type:'gift',      nom:'GG',                 prix:'CADEAU',  action:'BOUCLIER',        emoji:'🛡️', couleur:'#18a957'},
+    {type:'gift',      nom:'GOAT',               prix:'CADEAU',  action:'PLUIE DE PIÈCES', emoji:'🐐', couleur:'#ff9000'},
+    {type:'follow',    nom:'Suis-moi',           prix:'GRATUIT', action:"FEU D'ARTIFICE",  emoji:'➕', couleur:'#e0245e'},
+    {type:'share',     nom:'Partage le live',    prix:'GRATUIT', action:'SAUT DU VÉLO',    emoji:'🔁', couleur:'#00a3e0'},
+    {type:'subscribe', nom:'Abonnement',         prix:'⭐ ABONNÉ', action:'PROUT BOOST 💨', emoji:'⭐', couleur:'#8e2de2'},
   ];
   // ================================================================================================
   const P=new URLSearchParams(location.search);
@@ -67,25 +70,26 @@
     const d=document.createElement('div'); d.className='g';
     d.innerHTML=`<div class="top"><div class="img"></div><div><div class="nm"></div><div class="cost"></div></div></div><div class="act"></div><div class="who"></div>`;
     d.querySelector('.nm').textContent=g.nom;
-    d.querySelector('.cost').textContent=g.like?g.prix:g.prix+' 🪙';
+    d.querySelector('.cost').textContent=g.prix;
     const a=d.querySelector('.act'); a.textContent=g.action; a.style.background=g.couleur;
     $('list').appendChild(d); return d; });
   function drawPics(){ GIFTS.forEach((g,i)=>{ const im=els[i].querySelector('.img'), u=pics[norm(g.nom)];
-    if(u&&!g.like){ im.style.backgroundImage=`url("${encodeURI(u)}")`; im.textContent=''; } else { im.style.backgroundImage=''; im.textContent=g.emoji; } }); }
+    if(u&&g.type==='gift'){ im.style.backgroundImage=`url("${encodeURI(u)}")`; im.textContent=''; } else { im.style.backgroundImage=''; im.textContent=g.emoji; } }); }
   drawPics();
 
   const timers=new Map();
-  function light(i,who){ const d=els[i]; d.querySelector('.who').textContent=who?('merci '+who+' !'):''; d.classList.add('on');
-    clearTimeout(timers.get(i)); timers.set(i,setTimeout(()=>d.classList.remove('on'),2200)); }
+  function light(i,who){ const d=els[i], c=d.querySelector('.cost'); c.textContent=who?('merci '+who+' !'):GIFTS[i].prix; d.classList.add('on');
+    clearTimeout(timers.get(i)); timers.set(i,setTimeout(()=>{ d.classList.remove('on'); c.textContent=GIFTS[i].prix; },2200)); }
   function onGift(d){ const name=d.giftName||(d.giftDetails&&d.giftDetails.giftName)||''; const n=norm(name);
     const url=d.giftPictureUrl||(d.giftDetails&&d.giftDetails.giftImage&&d.giftDetails.giftImage.giftPictureUrl);
     if(n&&url&&pics[n]!==url){ pics[n]=url; try{ localStorage.setItem('cadeaux-bike-pics',JSON.stringify(pics)); }catch(e){} drawPics(); }
-    const i=GIFTS.findIndex(g=>!g.like&&norm(g.nom)===n); if(i>=0) light(i,d.nickname||d.uniqueId); }
-  let lastLike=0;
-  function onLike(d){ const i=GIFTS.findIndex(g=>g.like); if(i>=0&&Date.now()-lastLike>1500){ lastLike=Date.now(); light(i,d.nickname||d.uniqueId); } }
+    const i=GIFTS.findIndex(g=>g.type==='gift'&&norm(g.nom)===n); if(i>=0) light(i,d.nickname||d.uniqueId); }
+  const last={};
+  function onEvent(type,d){ const i=GIFTS.findIndex(g=>g.type===type); if(i<0) return;
+    if(type==='like'&&Date.now()-(last.like||0)<1500) return; last[type]=Date.now(); light(i,d.nickname||d.uniqueId); }
   function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(connect,3000); return; }
     ws.onmessage=e=>{ let o; try{o=JSON.parse(e.data);}catch(_){return;} const ev=(o.event||'').toLowerCase(), d=o.data||{};
-      if(ev==='gift') onGift(d); else if(ev==='like') onLike(d); };
+      if(ev==='gift') onGift(d); else if(ev==='follow'||ev==='share'||ev==='like') onEvent(ev,d); else if(ev==='subscribe'||ev==='sub') onEvent('subscribe',d); };
     ws.onclose=()=>setTimeout(connect,3000); ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
   connect();
 
