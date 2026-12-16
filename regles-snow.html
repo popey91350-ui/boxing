@@ -47,7 +47,9 @@
   .gift{font-size:21px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffe14d;-webkit-text-stroke:.6px #000}
   .coins{font-family:Arial,sans-serif;font-weight:800;font-size:15px;color:#fff;-webkit-text-stroke:0;opacity:.8}
   .eff{font-size:18px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pow{flex:none;display:flex;gap:2px;font-size:15px}
+  .val{flex:none;min-width:92px;text-align:center;border-radius:12px;padding:4px 8px;background:#ffffffe6;color:#0d2a5c;font-size:19px;line-height:1}
+  .val small{display:block;font-family:Arial,sans-serif;font-weight:800;font-size:11px;opacity:.7}
+  .aideList .val{background:#7dffb0;color:#063a1c}
   .left,.head,.cols,.col{display:flex;flex-direction:column;gap:6px;min-height:0}
   .left{flex:none} .cols,.col{flex:1 1 auto}
   .left{display:contents} /* portrait : ordre naturel */
@@ -57,7 +59,7 @@
   body.land .panel{flex-direction:row;gap:14px;padding:16px}
   body.land .left{display:flex;width:31%;flex:none;justify-content:space-between}
   body.land .cols{flex-direction:row;gap:12px;min-width:0}
-  body.land .sec small,body.land .pow{display:none}
+  body.land .sec small{display:none}
   body.land h1{font-size:56px}
   body.land .foot{flex-direction:column;margin-top:auto}
   body.land .foot div{padding:10px 6px;font-size:18px}
@@ -65,6 +67,20 @@
   body.land h1{margin-top:22px;font-size:60px}
   body.land .rule{flex-direction:column}
   body.land .cap{display:none}
+  /* ---------- carré ---------- */
+  body.sq .panel{padding:16px 18px 14px;gap:10px}
+  body.sq .left{display:flex;flex:none}
+  body.sq .head{display:grid;grid-template-columns:1.1fr 1fr;column-gap:14px;row-gap:4px;align-items:center}
+  body.sq h1{grid-column:1;grid-row:1;margin:14px 0 0;font-size:66px}
+  body.sq .sub{grid-column:1;grid-row:2;font-size:21px}
+  body.sq .rule{grid-column:2;grid-row:1/3;flex-direction:column;margin-top:14px}
+  body.sq .cols{flex-direction:row;gap:14px;min-width:0}
+  body.sq .col{flex:1 1 0;min-width:0}
+  body.sq .sec small{display:none}
+  body.sq .foot{flex-direction:column;margin-top:auto}
+  body.sq .foot div{padding:9px 6px;font-size:18px}
+  body.sq .row{max-height:84px}
+  body.sq .gift{font-size:19px} body.sq .val{min-width:84px;padding:4px 6px}
   body.land .last{white-space:normal;font-size:19px}
   .foot div{flex:1;border-radius:14px;background:#0006;padding:6px;text-align:center;font-size:16px;line-height:1.15}
   .foot b{color:#ffe14d}
@@ -102,10 +118,11 @@
   const P=new URLSearchParams(location.search), NOM=(P.get('nom')||'Sam').slice(0,14);
   document.getElementById('n1').textContent=NOM; document.getElementById('n2').textContent=document.getElementById('n3').textContent=NOM.toUpperCase();
   const stage=document.getElementById('stage');
-  /* S'adapte à la taille de la source LIVE Studio : remplit tout le cadre, en portrait ou en paysage (?forme=portrait|paysage pour forcer). */
+  /* S'adapte à la taille de la source LIVE Studio : remplit tout le cadre, en portrait ou en paysage (?forme=portrait|carre|paysage pour forcer). */
   const fit=()=>{ const W=innerWidth||600, H=innerHeight||1080, f=P.get('forme');
-    const land=f?f.startsWith('pay')||f==='land':W/H>0.95; document.body.classList.toggle('land',land);
-    const k=land?Math.min(W/1280,H/700):Math.min(W/600,H/1000);
+    const r=W/H, forme=f?(f.startsWith('pay')||f==='land'?'land':f.startsWith('car')||f==='sq'?'sq':'port'):(r>1.3?'land':r>=0.8?'sq':'port');
+    document.body.classList.toggle('land',forme==='land'); document.body.classList.toggle('sq',forme==='sq');
+    const k=forme==='land'?Math.min(W/1280,H/700):forme==='sq'?Math.min(W/1000,H/1000):Math.min(W/600,H/1000);
     stage.style.width=W/k+'px'; stage.style.height=H/k+'px'; stage.style.transform=`scale(${k})`; };
   addEventListener('resize',fit); fit();
   { const s=document.getElementById('snow'); for(let i=0;i<45;i++){ const e=document.createElement('i'), z=2+Math.random()*5;
@@ -115,25 +132,25 @@
      Règle : 1 pièce ≈ 10 000 de neige. Les noms servent à reconnaître le cadeau (FR + EN). */
   const CDN='https://p16-webcast.tiktokcdn.com/img/';
   const NEIGE=[
-    {k:'snowball', names:['Rose'], gift:'Rose', coins:'1 pièce', eff:'3 boules de neige', pow:1, ico:'⚪',
+    {k:'snowball', val:'3 × 3 000', names:['Rose'], gift:'Rose', coins:'1 pièce', eff:'3 boules de neige', pow:1, ico:'⚪',
       img:CDN+'maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp'},
-    {k:'flurry', names:['Cornet de crème glacée','Ice Cream Cone','Ice Cream'], gift:'Cornet de glace', coins:'1 pièce', eff:'Petite averse de neige', pow:1, ico:'🌨️',
+    {k:'flurry', val:'10 000', names:['Cornet de crème glacée','Ice Cream Cone','Ice Cream'], gift:'Cornet de glace', coins:'1 pièce', eff:'Petite averse de neige', pow:1, ico:'🌨️',
       img:CDN+'maliva/webcast-va/968820bc85e274713c795a6aef3f7c67~tplv-obj.webp'},
-    {k:'pile', names:['Parfum','Perfume'], gift:'Parfum', coins:'20 pièces', eff:'Gros TAS devant lui', pow:2, ico:'⛰️',
+    {k:'pile', val:'200 000', names:['Parfum','Perfume'], gift:'Parfum', coins:'20 pièces', eff:'Gros TAS devant lui', pow:2, ico:'⛰️',
       img:CDN+'maliva/webcast-va/20b8f61246c7b6032777bb81bf4ee055~tplv-obj.webp'},
-    {k:'avalanche', names:['Beignet','Doughnut','Donut'], gift:'Beignet', coins:'30 pièces', eff:'AVALANCHE sur le côté', pow:3, ico:'🏔️',
+    {k:'avalanche', val:'300 000', names:['Beignet','Doughnut','Donut'], gift:'Beignet', coins:'30 pièces', eff:'AVALANCHE sur le côté', pow:3, ico:'🏔️',
       img:CDN+'maliva/webcast-va/4e7ad6bdf0a1d860c538f38026d4e812~tplv-obj.webp'},
-    {k:'blizzard', names:['Cœur avec les mains','Coeur avec les mains','Hand Heart'], gift:'Cœur avec les mains', coins:'100 pièces', eff:'BLIZZARD : neige partout', pow:4, ico:'🌪️',
+    {k:'blizzard', val:'1 000 000', names:['Cœur avec les mains','Coeur avec les mains','Hand Heart'], gift:'Cœur avec les mains', coins:'100 pièces', eff:'BLIZZARD : neige partout', pow:4, ico:'🌪️',
       img:CDN+'alisg/webcast-sg/resource/374dfe46d5b09ce1db19be06202d34f5.png~tplv-obj.webp'},
-    {k:'mega', names:['Money Gun','Pistolet à billets','Pistolet à argent'], gift:'Money Gun', coins:'500 pièces', eff:'MÉGA VAGUE + ta photo !', pow:5, ico:'🌊',
+    {k:'mega', val:'5 000 000', names:['Money Gun','Pistolet à billets','Pistolet à argent'], gift:'Money Gun', coins:'500 pièces', eff:'MÉGA VAGUE + ta photo !', pow:5, ico:'🌊',
       img:CDN+'maliva/webcast-va/e0589e95a2b41970f0f30f6202f5fce6~tplv-obj.webp'},
   ];
   const AIDE=[
-    {k:'salt', names:['GG'], gift:'GG', coins:'1 pièce', eff:'SEL : fait fondre autour', pow:1, ico:'🧂',
+    {k:'salt', val:'FOND', sub:'la neige', names:['GG'], gift:'GG', coins:'1 pièce', eff:'SEL : fait fondre autour', pow:1, ico:'🧂',
       img:CDN+'maliva/webcast-va/3f02fa9594bd1495ff4e8aa5ae265eef~tplv-obj.webp'},
-    {k:'turbo', names:['Cœur avec les doigts','Coeur avec les doigts','Finger Heart'], gift:'Cœur avec les doigts', coins:'5 pièces', eff:'TURBO : pelle géante 10 s', pow:2, ico:'⚡',
+    {k:'turbo', val:'10 s', names:['Cœur avec les doigts','Coeur avec les doigts','Finger Heart'], gift:'Cœur avec les doigts', coins:'5 pièces', eff:'TURBO : pelle géante 10 s', pow:2, ico:'⚡',
       img:CDN+'maliva/webcast-va/a4c4dc437fd3a6632aba149769491f49.png~tplv-obj.webp'},
-    {k:'blower', names:['Corgi'], gift:'Corgi', coins:'299 pièces', eff:'SOUFFLEUSE pendant 30 s', pow:5, ico:'💨',
+    {k:'blower', val:'30 s', names:['Corgi'], gift:'Corgi', coins:'299 pièces', eff:'SOUFFLEUSE pendant 30 s', pow:5, ico:'💨',
       img:CDN+'maliva/webcast-va/148eef0884fdb12058d1c6897d1e02b9~tplv-obj.webp'},
   ];
   const ALL=[...NEIGE,...AIDE];
@@ -141,7 +158,7 @@
   const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const rowHtml=(r,sym)=>`<div class="row" id="r-${r.k}"><div class="ico" id="i-${r.k}"></div>
     <div class="txt"><div class="gift">${esc(r.gift)} <span class="coins">${esc(r.coins)}</span></div><div class="eff">${esc(r.eff)}</div></div>
-    <div class="pow">${sym.repeat(r.pow)}</div></div>`;
+    <div class="val">${esc(r.val)}<small>${esc(r.sub||(sym==='❄️'?'de neige':'d’aide'))}</small></div></div>`;
   document.getElementById('neige').innerHTML=NEIGE.map(r=>rowHtml(r,'❄️')).join('');
   document.getElementById('aide').innerHTML=AIDE.map(r=>rowHtml(r,'💚')).join('');
   function setIcon(r){ const el=document.getElementById('i-'+r.k), src=saved[r.k]||r.img; el.textContent='';
