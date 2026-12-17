@@ -98,6 +98,12 @@
   #pTags{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px}
   #pTags b{font:900 19px Arial,sans-serif;border-radius:12px;padding:3px 10px}
   #pTags .yes{background:#d9fbe9;color:#0d7a48} #pTags .no{background:#ffe0e6;color:#c2163a}
+  #pass.quiz{height:420px}
+  #pass.quiz #pReason{font:900 26px/1.15 Arial,sans-serif;color:#2a0a4a;max-height:92px;font-style:normal}
+  #pass.quiz .bd>div:last-child{flex:1;min-width:0}
+  #pTags .opt{background:#efe4fb;color:#3b0b6e;font-size:22px;padding:5px 12px}
+  #pTags .opt.gone{opacity:.25;text-decoration:line-through}
+  #pTags .opt.good{background:#27e08a;color:#fff} #pTags .opt.bad{background:#ff3b5c;color:#fff}
   #pass .ft{position:absolute;left:0;right:0;bottom:0;height:66px;border-top:3px dashed #e3d3f0;display:flex;align-items:center;gap:18px;padding:0 22px;font:900 22px Arial,sans-serif}
   #pChance{color:#0d9e5c} #pTime{color:var(--violet)} #pNext{margin-left:auto;color:#7a5a95;max-width:290px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #stamp{position:absolute;left:140px;top:110px;padding:6px 30px;font-size:84px;border:9px solid;border-radius:20px;transform:rotate(-12deg) scale(3);opacity:0;
@@ -194,8 +200,8 @@ const THEMES={
   malibu:{
     club: 'Malibu Club', sousTitre: 'CLUB · OUVERT', pass: 'PASS SOIRÉE', client:'CLIENT', videur: 'Rico',
     entres:'ENTRÉS', recales:'RECALÉS', file:'DANS LA FILE', fete:'🌴 FÊTE GÉNÉRALE', ok:'ENTRÉ',
-    question:'Bien sapé ? Accompagné ? Dis-le dans le chat !',
-    sous:'Bien sapé ou accompagné… sinon RECALÉ !',
+    question:'Réponds A, B ou C dans le chat !',
+    sous:'Réponds à la question du videur… sinon RECALÉ !',
     // critères : si un mot-clé est dans ce qu'écrit le viewer -> points de chance
     criteres:[
       {k:'sape', label:'Bien sapé', pts:30, oui:'Bien sapé, ça passe !',
@@ -207,10 +213,10 @@ const THEMES={
     ],
     malus:[{label:'Tenue négligée', pts:-35, non:'Pas en survêt chez moi !', mots:['survet','jogging','claquette','crocs','tong','basket','sneaker','short','pyjama','sale','troue','capuche']},
            {label:'Pas net', pts:-30, non:'T’as trop bu, dehors !', mots:['bourre','ivre','saoul','defonce','bagarre','embrouille']}],
-    oui:['Entre, mon pote !','Bienvenue au club !','Ok, tu passes.','La classe, entre !'],
+    oui:['Ok, tu passes.','Vas-y, entre.','Bienvenue au club.','C’est bon pour moi.'],
     non:['Pas ce soir.','Non. Au suivant !','T’es pas sur la liste.','Même pas en rêve.'],
     vide:'Aucun effort ? Recalé !',
-    acts:{charme:'+10 % (charme le videur)', coupe:'Coupe-file', sabot:'Balance le client', vip:'Pass VIP : entre direct', boss:'Deviens le videur', fete:'Toute la file entre'},
+    acts:{charme:'Joker : −1 réponse', coupe:'Coupe-file', sabot:'−5 s au chrono du client', vip:'Pass VIP : entre direct', boss:'Deviens le videur', fete:'Toute la file entre'},
   },
   gang:{
     club: 'Deep Game', sousTitre: 'QG · RECRUTEMENT', pass: 'CANDIDATURE', client:'CANDIDAT', videur: 'El Jefe',
@@ -252,9 +258,10 @@ const GIFTS=[
   {k:'fete',  noms:['FEST World','Monde FEST'], nom:'FEST World', prix:'9 999', act:'fete', img:CDN+'alisg/webcast-sg/resource/68a216f3fc9632aa6a4472f866101eaa.png~tplv-obj.webp'},
 ];
 const WS=P.get('ws')||'ws://localhost:21213/';
-const DECISION=Math.max(6,+P.get('temps')||15)*1000;  // temps au guichet (s)
+const DECISION=Math.max(6,+P.get('temps')||(P.has('quiz')?P.get('quiz')==='1':MODE==='malibu')?20:15)*1000;  // temps au guichet (s)
 const LIKE_GOAL=Math.max(50,+P.get('likes')||1000);
 const BOSS_TIME=Math.max(30,+P.get('videur')||180)*1000;
+const QUIZ=P.has('quiz')?P.get('quiz')==='1':MODE==='malibu';  // Malibu : le videur pose une question
 const LIRE=P.get('lire')!=='0';                          // lire les raisons à voix haute
 
 /* ---------- mise à l'échelle ---------- */
@@ -292,6 +299,36 @@ function tone(f,d,type='sine',v=.25,slide=0){ const a=AC(); if(!a) return; const
 const sfx={ stamp:()=>{tone(90,.25,'square',.35,40);}, ok:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.25,'triangle',.2),i*90));},
   ko:()=>{tone(220,.5,'sawtooth',.18,110);}, pop:()=>tone(880,.12,'sine',.15,1320), party:()=>{[392,523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.3,'square',.12),i*110));} };
 
+/* ---------- musique d'ambiance années 80 (composée ici, sans droits) ----------
+   ?musique=0 pour couper, ?mvol=40 pour le volume (%). Baisse toute seule quand le videur parle. */
+const MUSIC=P.get('musique')!=='0', MVOL=Math.min(1,Math.max(0,(+P.get('mvol')||35)/100))*0.35;
+let mBus=null, mStep=0, mNext=0;
+const CH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];          // La m – Fa – Do – Sol
+const hz=n=>440*Math.pow(2,(n-69)/12);
+function mInit(){ const a=AC(); if(!a||mBus) return !!mBus; mBus=a.createGain(); mBus.gain.value=MVOL;
+  const lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=5000; mBus.connect(lp); lp.connect(a.destination); mNext=a.currentTime+.1; return true; }
+function note(f,t,d,type,v,cut){ const a=AC(), o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.01); g.gain.exponentialRampToValueAtTime(.001,t+d);
+  if(cut){ const fl=a.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=cut; o.connect(fl); fl.connect(g);} else o.connect(g);
+  g.connect(mBus); o.start(t); o.stop(t+d+.05); }
+let noiseBuf=null;
+function noise(t,d,v,hp){ const a=AC(); if(!noiseBuf){ noiseBuf=a.createBuffer(1,a.sampleRate*.5,a.sampleRate); const x=noiseBuf.getChannelData(0); for(let i=0;i<x.length;i++) x[i]=Math.random()*2-1; }
+  const s=a.createBufferSource(), g=a.createGain(), f=a.createBiquadFilter(); s.buffer=noiseBuf; f.type='highpass'; f.frequency.value=hp;
+  g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); s.connect(f); f.connect(g); g.connect(mBus); s.start(t); s.stop(t+d+.05); }
+function kick(t){ const a=AC(), o=a.createOscillator(), g=a.createGain(); o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(40,t+.15);
+  g.gain.setValueAtTime(.9,t); g.gain.exponentialRampToValueAtTime(.001,t+.3); o.connect(g); g.connect(mBus); o.start(t); o.stop(t+.35); }
+function musicTick(){ if(!MUSIC||!mInit()) return; const a=AC(), st=60/112/4;
+  mBus.gain.setTargetAtTime(speaking?MVOL*.35:MVOL,a.currentTime,.3);
+  while(mNext<a.currentTime+.3){ const t=mNext, i=mStep%16, ch=CH[(mStep>>4)%4];
+    if(i%4===0) kick(t);
+    if(i===4||i===12) noise(t,.18,.35,1500);
+    if(i%2===1) noise(t,.04,.12,7000);
+    if(i%2===0) note(hz(ch[0]-24),t,st*1.8,'sawtooth',.22,600);             // basse
+    note(hz(ch[i%3]+12+(i%6===5?12:0)),t,st*.9,'square',.05,2500);          // arpège
+    if(i===0) ch.forEach(n=>note(hz(n),t,st*15,'triangle',.05));          // nappe
+    mNext+=st; mStep++; } }
+setInterval(musicTick,100);
+
 /* ---------- voix (file d'attente pour ne pas se couper) ---------- */
 const vq=[]; let speaking=false;
 function say(parts,prio){ if(Voix.mode==='off') return; if(prio) vq.unshift(parts); else { if(vq.length>4) vq.splice(0,vq.length-4); vq.push(parts); } pump(); }
@@ -323,13 +360,55 @@ function leave(c,how){ const e=sprites.get(c.id); if(!e) return; sprites.delete(
 
 function renderPass(){ const ps=$('pass');
   if(!cur){ ps.classList.add('empty'); $('pName').textContent='—'; $('pReason').textContent=''; $('pPhoto').style.backgroundImage=''; $('pChance').textContent=''; $('pTime').textContent=''; $('pNext').textContent=''; return; }
-  ps.classList.remove('empty'); $('pNum').textContent='N° '+String(cur.num).padStart(4,'0');
+  ps.classList.remove('empty'); ps.classList.toggle('quiz',!!cur.q); $('pNum').textContent='N° '+String(cur.num).padStart(4,'0');
   $('pPhoto').style.backgroundImage=cur.avatar?`url("${cur.avatar.replace(/"/g,'%22')}")`:''; $('pName').textContent='@'+cur.name;
+  if(cur.q){ $('pReason').textContent='❓ '+cur.q.q;
+    $('pTags').innerHTML=cur.q.opts.map((o,i)=>`<b class="opt${cur.q.out.includes(i)?' gone':''}${deciding&&i===cur.q.good?' good':''}${deciding&&i===cur.q.rep&&i!==cur.q.good?' bad':''}">${L[i]}. ${esc(o.t)}</b>`).join('');
+    $('pChance').textContent=cur.q.rep!=null?`Réponse : ${L[cur.q.rep]}`:'Réponds A, B ou C !';
+    $('pNext').textContent=queue[0]?`PROCHAIN : @${queue[0].name}`:''; return; }
   $('pReason').textContent=cur.reason?`« ${cur.reason} »`:THEME.question;
   const j=juge(cur); $('pTags').innerHTML=j.vide?'<b class="no">✘ Aucun effort pour l’instant</b>':j.hits.map(h=>`<b class="yes">✔ ${esc(h.label)}</b>`).join('')+j.mal.map(m=>`<b class="no">✘ ${esc(m.label)}</b>`).join('');
   $('pChance').textContent=`🍀 ${chance(cur)} % de chance`;
   $('pNext').textContent=queue[0]?`PROCHAIN : @${queue[0].name}`:''; }
 setInterval(()=>{ if(cur&&!deciding){ const s=Math.max(0,Math.ceil((curEnd-Date.now())/1000)); $('pTime').textContent=`⏱ ${s} s`; if(Date.now()>=curEnd) decide(); } },200);
+
+/* ---------- QUIZ : questions du videur (1re réponse = la bonne) ----------
+   Ajoute / modifie librement. Le viewer répond A, B ou C (ou la réponse en toutes lettres). */
+const QUIZ_OUI=['Bonne réponse. Entre, t’es cool.','Ok, tu connais. Vas-y.','Pas mal… entre.','Respect, t’as révisé. Entre.'];
+const QUIZ_NON=['Faux. Révise et reviens.','Raté, mon gars. Au suivant.','Non… t’as jamais joué, toi.','Mauvaise réponse. Dehors, tranquille.'];
+const QUESTIONS=[
+  {q:'En quelle année se passe l’histoire de Vice City ?', a:['1986','1992','1979']},
+  {q:'Comment s’appelle le héros de Vice City ?', a:['Tommy Vercetti','Carl Johnson','Niko Bellic']},
+  {q:'Vice City est inspirée de quelle vraie ville ?', a:['Miami','Los Angeles','New York']},
+  {q:'Tommy sort de prison après combien d’années ?', a:['15 ans','5 ans','25 ans']},
+  {q:'Comment s’appelle l’avocat de Tommy ?', a:['Ken Rosenberg','Lance Vance','Kent Paul']},
+  {q:'Quel acteur fait la voix de Tommy Vercetti ?', a:['Ray Liotta','Robert De Niro','Al Pacino']},
+  {q:'Le patron de Tommy à Liberty City, c’est…', a:['Sonny Forelli','Ricardo Diaz','Avery Carrington']},
+  {q:'À qui Tommy prend-il le manoir ?', a:['Ricardo Diaz','Ken Rosenberg','Kent Paul']},
+  {q:'En quelle année sort le jeu Vice City ?', a:['2002','1998','2008']},
+  {q:'Comment s’appelle la boîte de nuit que Tommy rachète ?', a:['Le Malibu Club','Le Pole Position','Le Studio 54']},
+  {q:'Quelle radio passe la pop des années 80 ?', a:['Flash FM','V-Rock','Emotion 98.3']},
+  {q:'Quelle radio est animée par Lazlow et passe du rock ?', a:['V-Rock','Flash FM','Wave 103']},
+  {q:'Le héros de Vice City Stories, c’est…', a:['Victor Vance','Tommy Vercetti','Toni Cipriani']},
+  {q:'Quelle usine sert de couverture à Tommy ?', a:['Une usine de glaces','Une usine de pizzas','Une usine de voitures']},
+  {q:'Comment s’appelle l’État de GTA 6 ?', a:['Leonida','San Andreas','Liberty State']},
+  {q:'Comment s’appelle l’héroïne de GTA 6 ?', a:['Lucia','Maria','Sofia']},
+  {q:'Comment s’appelle le héros de GTA 6 ?', a:['Jason','Tommy','Michael']},
+  {q:'Quel studio développe GTA 6 ?', a:['Rockstar Games','Ubisoft','EA Games']},
+  {q:'Le premier trailer de GTA 6 est sorti en…', a:['Décembre 2023','Juin 2021','Mars 2025']},
+  {q:'Quelle chanson passe dans le 1er trailer de GTA 6 ?', a:['Love Is a Long Road','Billie Jean','Take On Me']},
+  {q:'Où voit-on Lucia au début du 1er trailer de GTA 6 ?', a:['En prison','Dans un club','Sur un bateau']},
+  {q:'Lucia et Jason font penser à quel duo célèbre ?', a:['Bonnie et Clyde','Roméo et Juliette','Batman et Robin']},
+  {q:'Quelle grande ville revient dans GTA 6 ?', a:['Vice City','Liberty City','Los Santos']},
+];
+let qPool=[];
+function pickQ(){ if(!qPool.length) qPool=QUESTIONS.map((_,i)=>i).sort(()=>Math.random()-.5);
+  const Q=QUESTIONS[qPool.pop()], opts=Q.a.map((t,i)=>({t,ok:i===0})).sort(()=>Math.random()-.5);
+  return {q:Q.q, opts, good:opts.findIndex(o=>o.ok), out:[]}; }
+const L='ABC';
+function answerOf(txt,q){ const t=nrm(txt).trim();
+  const m=t.match(/^(?:reponse |rep |c est |la )?([abc])(?: |$)/); if(m) return L.indexOf(m[1].toUpperCase());
+  const i=q.opts.findIndex(o=>{ const w=nrm(o.t).trim(); return w.length>2&&t.includes(w); }); return i; }
 
 /* ---------- jugement : l'effort écrit dans le chat ---------- */
 const nrm=t=>' '+String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’']/g,' ').replace(/[^a-z0-9@ ]/g,' ').replace(/\s+/g,' ')+' ';
@@ -352,18 +431,24 @@ function addClient(u,silent){ let c=findClient(u.id); if(c){ if(u.avatar&&!c.ava
   next(); return c; }
 function next(){ if(cur||deciding||!queue.length) return;
   cur=queue.shift(); S.num++; cur.num=S.num; save(); curEnd=Date.now()+DECISION; layout(); renderPass();
+  if(QUIZ){ cur.q=pickQ(); renderPass(); say(['et-voici',{nom:cur.name}]);
+    say([{dire:'Question pour toi. '+cur.q.q}]); say(cur.q.opts.map((o,i)=>({dire:L[i]+', '+o.t+'.'})));
+    bubble('Réponds-moi A, B ou C… 😎'); return; }
   say(['et-voici',{nom:cur.name}]); if(cur.reason&&LIRE) say([{dire:cur.reason}]);
   const me=cur; setTimeout(()=>{ if(cur===me&&!deciding&&!me.texte){ bubble(THEME.question); say([{dire:'@'+me.name+', '+THEME.question}]); } },4500); }
 function stamp(kind,txt){ const s=$('stamp'); s.className=kind; s.textContent=txt; void s.offsetWidth; s.classList.add('on'); sfx.stamp(); }
 function decide(force){ if(!cur||deciding) return; deciding=true; const c=cur;
-  const ok=force!==undefined?force:Math.random()*100<chance(c);
+  const ok=force!==undefined?force:c.q?c.q.rep===c.q.good:Math.random()*100<chance(c);
+  if(c.q&&force===undefined){ renderPass(); const goodTxt=c.q.opts[c.q.good].t;
+    const t=ok?QUIZ_OUI[Math.random()*QUIZ_OUI.length|0]:c.q.rep==null?'Pas de réponse ? Allez, dehors.':QUIZ_NON[Math.random()*QUIZ_NON.length|0];
+    c.quizMsg=ok?t:t+' C’était : '+goodTxt+'.'; }
   stamp(ok?(c.vip?'vip':'ok'):'ko', ok?(c.vip?'VIP':THEME.ok):'RECALÉ');
   const b=$('bouncer'); b.classList.remove('nod','shake'); void b.getBoundingClientRect(); b.classList.add(ok?'nod':'shake');
   if(ok){ S.in++; pop('cIn'); setTimeout(sfx.ok,200); $('door').classList.add('open'); setTimeout(()=>$('door').classList.remove('open'),1500);
-    const j=juge(c), h=j.hits[Math.random()*j.hits.length|0]; const t=c.vip?'Pass VIP, entre !':h?h.oui:THEME.oui[Math.random()*THEME.oui.length|0]; bubble(t); say(['bienvenue',{nom:c.name}],true); leave(c,'inside'); }
-  else { S.out++; pop('cOut'); setTimeout(sfx.ko,200); const j=juge(c); const t=j.vide?THEME.vide:j.mal.length?j.mal[0].non:THEME.non[Math.random()*THEME.non.length|0]; bubble(t); say([{dire:t.startsWith('Aucun')?t:'Recalé ! '+t}],true); leave(c,'kicked'); }
+    const j=juge(c), h=j.hits[Math.random()*j.hits.length|0]; const t=c.vip?'Pass VIP, entre !':c.quizMsg?c.quizMsg:h?h.oui:THEME.oui[Math.random()*THEME.oui.length|0]; bubble(t); say(['bienvenue',{nom:c.name}],true); leave(c,'inside'); }
+  else { S.out++; pop('cOut'); setTimeout(sfx.ko,200); const j=juge(c); const t=c.quizMsg?c.quizMsg:j.vide?THEME.vide:j.mal.length?j.mal[0].non:THEME.non[Math.random()*THEME.non.length|0]; bubble(t); say([{dire:c.quizMsg||t.startsWith('Aucun')?t:'Recalé ! '+t}],true); leave(c,'kicked'); }
   save(); counters();
-  setTimeout(()=>{ cur=null; deciding=false; $('stamp').className=''; renderPass(); layout(); next(); }, 2600); }
+  setTimeout(()=>{ cur=null; deciding=false; $('stamp').className=''; renderPass(); layout(); next(); }, c.q?4200:2600); }
 function enterNow(c,kind){ // fait entrer un client tout de suite (VIP, fête)
   if(c===cur){ if(kind==='vip') c.vip=true; decide(true); return; }
   const i=queue.indexOf(c); if(i>=0) queue.splice(i,1); S.in++; pop('cIn'); leave(c,'inside'); save(); layout(); }
@@ -373,9 +458,13 @@ function act(k,u,n=1,coins=1){
   flashGift(k);
   switch(k){
     case 'join': { const had=findClient(u.id); const c=addClient(u); if(had) c.bonus+=2*n; break; }
-    case 'charme': { const c=addClient(u,true); c.bonus+=10*n; bubble(`@${u.name} charme ${THEME.videur} 😘 +${10*n} %`); break; }
+    case 'charme': if(QUIZ){ const c=addClient(u,true); const tgt=(cur&&!deciding)?cur:null;
+        if(tgt&&tgt.q){ const bad=[0,1,2].filter(i=>i!==tgt.q.good&&!tgt.q.out.includes(i)); if(bad.length){ tgt.q.out.push(bad[0]); bubble(`@${u.name} aide @${tgt.name} : une mauvaise réponse en moins !`); } }
+        else c.bonus+=10*n; break; }
+    { const c=addClient(u,true); c.bonus+=10*n; bubble(`@${u.name} charme ${THEME.videur} 😘 +${10*n} %`); break; }
     case 'coupe': { const c=addClient(u,true); let i=queue.indexOf(c); if(i>0){ const to=Math.max(0,i-n); queue.splice(i,1); queue.splice(to,0,c); bubble(`@${u.name} double ${i-to} personne${i-to>1?'s':''} !`); layout(); } break; }
-    case 'sabot': { addClient(u,true); if(cur&&cur.id!==u.id&&!deciding){ cur.bonus-=12*n; bubble(`@${u.name} balance sur @${cur.name} ! −${12*n} %`); say(['oh-la-la']); } break; }
+    case 'sabot': if(QUIZ){ addClient(u,true); if(cur&&cur.id!==u.id&&!deciding&&cur.q&&cur.q.rep==null){ curEnd=Math.max(Date.now()+3000,curEnd-5000*n); bubble(`@${u.name} met la pression : −${5*n} s !`); say(['oh-la-la']); } break; }
+    { addClient(u,true); if(cur&&cur.id!==u.id&&!deciding){ cur.bonus-=12*n; bubble(`@${u.name} balance sur @${cur.name} ! −${12*n} %`); say(['oh-la-la']); } break; }
     case 'vip': { const c=addClient(u,true); c.vip=true; banner(MODE==='gang'?'🤝 PARRAINÉ 🤝':'🌟 PASS VIP 🌟',`@${u.name} ${MODE==='gang'?'est recruté direct !':'entre direct au '+THEME.club+' !'}`); confetti(50); say(['incroyable',{nom:u.name,etire:true}],true); enterNow(c,'vip'); break; }
     case 'boss': { boss={...u,until:Date.now()+BOSS_TIME}; setBoss(); banner(MODE==='gang'?'😎 NOUVEAU CHEF 😎':'😎 NOUVEAU VIDEUR 😎',`@${u.name} décide qui entre ! (écris OUI ou NON)`); confetti(60); say(['attention',{nom:u.name,etire:true}],true); break; }
     case 'fete': party(`@${u.name} offre la tournée !`); break;
@@ -406,8 +495,10 @@ function onChat(d){ const u=user(d), txt=String(d.comment||'').trim(); if(!txt) 
   if(boss&&u.id===boss.id&&cur&&!deciding){ const t=norm(txt);
     if(/^(oui|ok|entre|yes|go|valide)/.test(t)){ bubble(`@${boss.name} : OUI !`); decide(true); return; }
     if(/^(non|no|dehors|recale|degage)/.test(t)){ bubble(`@${boss.name} : NON !`); decide(false); return; } }
+  if(QUIZ&&cur&&cur.q&&u.id===cur.id&&!deciding&&cur.q.rep==null){ const r=answerOf(txt,cur.q);
+    if(r>=0&&!cur.q.out.includes(r)){ cur.q.rep=r; renderPass(); bubble(`@${cur.name} répond ${L[r]}…`); setTimeout(decide,1500); return; } }
   const c=findClient(u.id); if(!c) return; c.reason=txt.slice(0,90); c.texte=(c.texte+' '+txt).slice(-300);
-  if(c===cur){ renderPass(); if(LIRE) say([{dire:c.reason}]); } }
+  if(c===cur&&!c.q){ renderPass(); if(LIRE) say([{dire:c.reason}]); } }
 let likeAcc=0;
 function onLike(d){ const n=Math.max(1,+(d.likeCount||1)); S.likes+=n; likeAcc+=n;
   if(S.likes>=LIKE_GOAL){ S.likes=0; party('Objectif de likes atteint !'); }
@@ -431,11 +522,11 @@ const REASONS=MODE==='gang'?['J’ai fait 10 go fast sans me faire prendre','Blo
 addEventListener('keydown',e=>{ const k=e.key.toLowerCase();
   if(k==='j') fake('join'); if(k==='c') fake('charme',cur?{userId:cur.id,nickname:cur.name}:null); if(k==='g') fake('coupe',queue.at(-1)?{userId:queue.at(-1).id,nickname:queue.at(-1).name}:null);
   if(k==='s') fake('sabot'); if(k==='v') fake('vip'); if(k==='b') fake('boss'); if(k==='f') fake('fete'); if(k==='l') onLike({likeCount:100});
-  if(k==='t'&&cur) onChat({userId:cur.id,nickname:cur.name,comment:REASONS[Math.random()*REASONS.length|0]});
+  if(k==='t'&&cur) onChat({userId:cur.id,nickname:cur.name,comment:(QUIZ&&cur.q?'ABC'[Math.random()*3|0]:REASONS[Math.random()*REASONS.length|0])});
   if(k==='r'){ S=fresh(); save(); counters(); } });
 if(P.get('demo')==='1'){
   setInterval(()=>{ const r=Math.random(); fake(r<.55?'join':r<.75?'charme':r<.88?'coupe':'sabot'); },1700);
-  setInterval(()=>{ if(cur) onChat({userId:cur.id,nickname:cur.name,comment:REASONS[Math.random()*REASONS.length|0]}); },4000);
+  setInterval(()=>{ if(cur) onChat({userId:cur.id,nickname:cur.name,comment:(QUIZ&&cur.q?'ABC'[Math.random()*3|0]:REASONS[Math.random()*REASONS.length|0])}); },4000);
   setInterval(()=>onLike({likeCount:5+(Math.random()*30|0)}),700); }
 counters(); renderPass();
 }
