@@ -435,7 +435,7 @@ function addClient(u,silent){ let c=findClient(u.id); if(c){ if(u.avatar&&!c.ava
 function next(){ if(cur||deciding||!queue.length) return;
   cur=queue.shift(); S.num++; cur.num=S.num; save(); curEnd=Date.now()+DECISION; layout(); renderPass();
   if(QUIZ){ cur.q=pickQ(); renderPass(); say(['et-voici',{nom:cur.name}]);
-    say([{dire:'Question pour toi. '+cur.q.q}]); say(cur.q.opts.map((o,i)=>({dire:L[i]+', '+o.t+'.'})));
+    say([{dire:'Question pour toi. '+cur.q.q}]); say(cur.q.opts.flatMap((o,i)=>[{dire:L[i]+'.'},{dire:o.t+'.'}]));
     bubble('Réponds-moi A, B ou C… 😎'); return; }
   say(['et-voici',{nom:cur.name}]); if(cur.reason&&LIRE) say([{dire:cur.reason}]);
   const me=cur; setTimeout(()=>{ if(cur===me&&!deciding&&!me.texte){ bubble(THEME.question); say([{dire:'@'+me.name+', '+THEME.question}]); } },4500); }
@@ -444,12 +444,12 @@ function decide(force){ if(!cur||deciding) return; deciding=true; const c=cur;
   const ok=force!==undefined?force:c.q?c.q.rep===c.q.good:Math.random()*100<chance(c);
   if(c.q&&force===undefined){ renderPass(); const goodTxt=c.q.opts[c.q.good].t;
     const t=ok?QUIZ_OUI[Math.random()*QUIZ_OUI.length|0]:c.q.rep==null?'Pas de réponse ? Allez, dehors.':QUIZ_NON[Math.random()*QUIZ_NON.length|0];
-    c.quizMsg=ok?t:t+' C’était : '+goodTxt+'.'; }
+    c.quizMsg=ok?t:t+' C’était : '+goodTxt+'.'; c.quizSay=ok?[{dire:t}]:[{dire:t},{dire:'C’était : '+goodTxt+'.'}]; }
   stamp(ok?(c.vip?'vip':'ok'):'ko', ok?(c.vip?'VIP':THEME.ok):'RECALÉ');
   const b=$('bouncer'); b.classList.remove('nod','shake'); void b.getBoundingClientRect(); b.classList.add(ok?'nod':'shake');
   if(ok){ S.in++; pop('cIn'); setTimeout(sfx.ok,200); $('door').classList.add('open'); setTimeout(()=>$('door').classList.remove('open'),1500);
-    const j=juge(c), h=j.hits[Math.random()*j.hits.length|0]; const t=c.vip?'Pass VIP, entre !':c.quizMsg?c.quizMsg:h?h.oui:THEME.oui[Math.random()*THEME.oui.length|0]; bubble(t); say(c.quizMsg?[{dire:c.quizMsg}]:['bienvenue',{nom:c.name}],true,true); leave(c,'inside'); }
-  else { S.out++; pop('cOut'); setTimeout(sfx.ko,200); const j=juge(c); const t=c.quizMsg?c.quizMsg:j.vide?THEME.vide:j.mal.length?j.mal[0].non:THEME.non[Math.random()*THEME.non.length|0]; bubble(t); say([{dire:c.quizMsg||t.startsWith('Aucun')?t:'Recalé ! '+t}],true,true); leave(c,'kicked'); }
+    const j=juge(c), h=j.hits[Math.random()*j.hits.length|0]; const t=c.vip?'Pass VIP, entre !':c.quizMsg?c.quizMsg:h?h.oui:THEME.oui[Math.random()*THEME.oui.length|0]; bubble(t); say(c.quizSay||[{dire:t}],true,true); leave(c,'inside'); }
+  else { S.out++; pop('cOut'); setTimeout(sfx.ko,200); const j=juge(c); const t=c.quizMsg?c.quizMsg:j.vide?THEME.vide:j.mal.length?j.mal[0].non:THEME.non[Math.random()*THEME.non.length|0]; bubble(t); say(c.quizSay||(t.startsWith('Aucun')?[{dire:t}]:[{dire:'Recalé !'},{dire:t}]),true,true); leave(c,'kicked'); }
   save(); counters();
   setTimeout(()=>{ cur=null; deciding=false; $('stamp').className=''; renderPass(); layout(); next(); }, c.q?4200:2600); }
 function enterNow(c,kind){ // fait entrer un client tout de suite (VIP, fête)
