@@ -296,7 +296,7 @@ const AC=()=>Voix.ctx();
 function tone(f,d,type='sine',v=.25,slide=0){ const a=AC(); if(!a) return; const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f;
   if(slide) o.frequency.exponentialRampToValueAtTime(slide,a.currentTime+d); g.gain.setValueAtTime(v,a.currentTime); g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);
   o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+d); }
-const SONS=P.get('sons')==='1';          // bruitages coupés par défaut (?sons=1 pour les remettre)
+const SONS=P.get('sons')!=='0';          // bruitages (?sons=0 pour les couper)
 const VOIX_TOUT=P.get('voixtout')==='1';  // par défaut le videur ne parle que pour le verdict
 const sfx0={ stamp:()=>{tone(90,.25,'square',.35,40);}, ok:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.25,'triangle',.2),i*90));},
   ko:()=>{tone(220,.5,'sawtooth',.18,110);}, pop:()=>tone(880,.12,'sine',.15,1320), party:()=>{[392,523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.3,'square',.12),i*110));} };
