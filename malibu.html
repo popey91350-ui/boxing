@@ -306,7 +306,7 @@ let mBus=null, mStep=0, mNext=0;
 const CH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];          // La m – Fa – Do – Sol
 const hz=n=>440*Math.pow(2,(n-69)/12);
 function mInit(){ const a=AC(); if(!a||mBus) return !!mBus; mBus=a.createGain(); mBus.gain.value=MVOL;
-  const lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=5000; mBus.connect(lp); lp.connect(a.destination); mNext=a.currentTime+.1; return true; }
+  const lp=a.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2200; mBus.connect(lp); lp.connect(a.destination); mNext=a.currentTime+.1; return true; }
 function note(f,t,d,type,v,cut){ const a=AC(), o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f;
   g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.01); g.gain.exponentialRampToValueAtTime(.001,t+d);
   if(cut){ const fl=a.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=cut; o.connect(fl); fl.connect(g);} else o.connect(g);
@@ -316,15 +316,15 @@ function noise(t,d,v,hp){ const a=AC(); if(!noiseBuf){ noiseBuf=a.createBuffer(1
   const s=a.createBufferSource(), g=a.createGain(), f=a.createBiquadFilter(); s.buffer=noiseBuf; f.type='highpass'; f.frequency.value=hp;
   g.gain.setValueAtTime(v,t); g.gain.exponentialRampToValueAtTime(.001,t+d); s.connect(f); f.connect(g); g.connect(mBus); s.start(t); s.stop(t+d+.05); }
 function kick(t){ const a=AC(), o=a.createOscillator(), g=a.createGain(); o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(40,t+.15);
-  g.gain.setValueAtTime(.9,t); g.gain.exponentialRampToValueAtTime(.001,t+.3); o.connect(g); g.connect(mBus); o.start(t); o.stop(t+.35); }
+  g.gain.setValueAtTime(.7,t); g.gain.exponentialRampToValueAtTime(.001,t+.3); o.connect(g); g.connect(mBus); o.start(t); o.stop(t+.35); }
 function musicTick(){ if(!MUSIC||!mInit()) return; const a=AC(), st=60/112/4;
   mBus.gain.setTargetAtTime(speaking?MVOL*.2:MVOL,a.currentTime,.3);
   while(mNext<a.currentTime+.3){ const t=mNext, i=mStep%16, ch=CH[(mStep>>4)%4];
     if(i%4===0) kick(t);
-    if(i===4||i===12) noise(t,.18,.35,1500);
-    if(i%2===1) noise(t,.04,.12,7000);
-    if(i%2===0) note(hz(ch[0]-24),t,st*1.8,'sawtooth',.22,600);             // basse
-    note(hz(ch[i%3]+12+(i%6===5?12:0)),t,st*.9,'square',.05,2500);          // arpège
+    if(i===4||i===12) noise(t,.15,.16,900);
+    if(i%4===2) noise(t,.03,.035,6000);
+    if(i%2===0) note(hz(ch[0]-24),t,st*1.8,'sawtooth',.2,450);             // basse
+    if(i%2===0) note(hz(ch[(i>>1)%3]+12),t,st*1.6,'triangle',.06,1400);   // arpège doux
     if(i===0) ch.forEach(n=>note(hz(n),t,st*15,'triangle',.05));          // nappe
     mNext+=st; mStep++; } }
 setInterval(musicTick,100);
