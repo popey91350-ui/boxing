@@ -35,7 +35,7 @@ window.Voix = (() => {
   async function playFile(name, rate = 1) {
     const a = ctx(); if (!a) return;
     const buf = await load(name); if (!buf) return;
-    return new Promise(ok => { const s = a.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(gain); s.onended = ok; s.start();
+    return new Promise(ok0 => { const ok = () => ok0(true); const s = a.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(gain); s.onended = ok; s.start();
       setTimeout(ok, buf.duration / rate * 1000 + 400); });
   }
 
@@ -84,7 +84,13 @@ window.Voix = (() => {
   }
 
   // phrase libre (pas de limite à 24 caractères comme les pseudos)
+  // phrases pré-enregistrées avec une vraie voix (voix/videur/index.json : texte -> fichier)
+  let manifest = null;
+  const manifestReady = fetch(BASE + 'videur/index.json').then(r => r.ok ? r.json() : {}).then(m => { manifest = m; }).catch(() => { manifest = {}; });
   async function sayText(txt) {
+    await manifestReady;
+    const f = manifest && manifest[String(txt || '').trim()];
+    if (f && await playFile(f) !== undefined) return;
     txt = String(txt || '').replace(/[^\p{L}\p{N} ,.!?'’-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 140); if (!txt) return;
     if (await onlineName(txt)) return;
     await localName(txt);
