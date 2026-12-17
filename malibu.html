@@ -51,6 +51,10 @@
   .p .tag{position:absolute;left:-20px;right:-20px;top:-6px;text-align:center;font:700 17px Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
     background:#000a;border-radius:12px;padding:2px 6px;border:1px solid #fff4}
   .p.bob .head{animation:bob 1.4s ease-in-out infinite}
+  /* figurines (?figurines=0 pour revenir aux anciens bonshommes) */
+  .p .fig{position:absolute;left:0;top:0;width:120px;height:250px;transform-origin:50% 92%;animation:sway 1.8s ease-in-out infinite;filter:drop-shadow(0 0 10px #ff2fb355)}
+  body.figs .p .tag{top:-34px}
+  @keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg) translateY(-6px)}}
   @keyframes bob{50%{transform:translateY(-8px)}}
   .p.inside{opacity:0;left:930px!important}
   .p.kicked{opacity:0;left:-200px!important}
@@ -130,7 +134,7 @@
   body.gang .club .door.open{background:linear-gradient(#fff6,#ffd23f88),#ffe}
   body.gang .neon{color:#fff;text-shadow:0 0 6px #fff,0 0 18px var(--cyan),0 0 40px var(--cyan),0 0 70px var(--cyan);font-size:78px}
   body.gang .neon2{color:var(--jaune);text-shadow:0 0 12px var(--jaune)}
-  body.gang #bouncer rect:first-child{fill:#1d1d26} body.gang #bouncer path:nth-of-type(1){fill:#ff2fb3}
+  body.gang:not(.figs) #bouncer rect:first-child{fill:#1d1d26} body.gang:not(.figs) #bouncer path:nth-of-type(1){fill:#ff2fb3}
   body.gang .carpet{background:linear-gradient(#444,#111);opacity:.7}
   body.gang .title{border-color:var(--cyan);box-shadow:0 0 25px var(--cyan),inset 0 0 25px #1ff4ff55}
   body.gang .title h1{background:linear-gradient(var(--jaune),#fff 45%,var(--cyan));-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 12px var(--cyan))}
@@ -190,6 +194,7 @@
   <div id="status">… connexion à TikFinity</div>
 </div>
 <script src="voix.js?v=16"></script>
+<script src="figurines.js?v=1"></script>
 <script>
 {
 /* =====================================================================
@@ -350,8 +355,12 @@ function counters(){ $('nIn').textContent=S.in; $('nOut').textContent=S.out; $('
 
 // personnages dans la file (le 1er = au guichet, à droite)
 const sprites=new Map();
+const FIGS=P.get('figurines')!=='0'&&!!window.FIGURINE;
+if(FIGS){ document.body.classList.add('figs'); $('bouncer').innerHTML=FIGURINE.videur(MODE); }
 function sprite(c){ let e=sprites.get(c.id); if(e) return e;
   e=document.createElement('div'); e.className='p bob'; e.style.left='-160px';
+  if(FIGS){ e.innerHTML=`<div class="tag">@${esc(c.name)}</div>`+FIGURINE.svg({seed:c.id,avatar:c.avatar,mode:MODE,color:c.color});
+    e.querySelector('.fig').style.animationDelay=(-Math.random()*1.8)+'s'; $('queue').appendChild(e); sprites.set(c.id,e); return e; }
   e.innerHTML=`<div class="tag">@${esc(c.name)}</div><div class="head"></div><div class="body" style="background:linear-gradient(${c.color},${c.color}88)"></div>`;
   if(c.avatar) e.querySelector('.head').style.backgroundImage=`url("${c.avatar.replace(/"/g,'%22')}")`;
   e.querySelector('.head').style.animationDelay=(Math.random()*1.4)+'s';

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Figurines des participants</title>
+<style>
+ body{margin:0;background:radial-gradient(#3a0f4a,#0b0614 70%);color:#fff;font-family:Arial,sans-serif;text-align:center}
+ h1{font:italic 900 64px "Brush Script MT","Segoe Script",cursive;margin:24px 0 0;text-shadow:0 0 10px #fff,0 0 30px #ff2fb3,0 0 60px #ff2fb3}
+ h2{color:#1ff4ff;letter-spacing:6px;text-shadow:0 0 12px #1ff4ff;margin:30px 0 6px}
+ p{opacity:.8;margin:4px}
+ .row{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding:10px 20px}
+ .c{width:132px}.c svg{width:120px;height:250px}.c b{display:block;font-size:15px;margin-top:-4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .v svg{width:230px;height:420px}
+ body.gang h2{color:#ffd23f;text-shadow:0 0 12px #ffd23f}
+</style></head><body>
+<h1 id="t">Figurines</h1>
+<p>Chaque participant a sa propre figurine, toujours la même (calculée à partir de son pseudo). Sa photo de profil TikTok devient la tête.</p>
+<h2>AVEC PHOTO DE PROFIL</h2><div class="row" id="photo"></div>
+<h2>SANS PHOTO (visage dessiné)</h2><div class="row" id="sans"></div>
+<h2 id="vt">LE VIDEUR</h2><div class="row v"><svg viewBox="0 0 230 420" id="vd"></svg></div>
+<script src="figurines.js"></script>
+<script>
+const P=new URLSearchParams(location.search), MODE=P.get('mode')==='gang'?'gang':'malibu';
+if(MODE==='gang'){ document.body.classList.add('gang'); t.textContent='Figurines · Deep Game'; vt.textContent='LE CHEF'; }
+const C=['#1ff4ff','#ff2fb3','#ffd23f','#27e08a','#ff8a3d','#b388ff','#ff5d7a','#4dd0e1'];
+const N=['Lola_Miami','Kevin.bzh','SamDJ','Nina💖','ZizouFan','Marco_93','Jade','TonyV','Inès','Bastien','Chloé_xo','Rayan'];
+const face=n=>`https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(n)}&backgroundColor=ffd5dc,c0aede,b6e3f4`;
+const card=(n,i,av)=>`<div class="c">${FIGURINE.svg({seed:n,avatar:av,mode:MODE,color:C[i%C.length]})}<b>@${n}</b></div>`;
+photo.innerHTML=N.slice(0,6).map((n,i)=>card(n,i,face(n))).join('');
+sans.innerHTML=N.map((n,i)=>card(n+'_',i,null)).join('');
+vd.innerHTML=FIGURINE.videur(MODE);
+</script></body></html>
