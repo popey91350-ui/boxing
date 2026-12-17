@@ -129,7 +129,8 @@
   body.gang .title{border-color:var(--cyan);box-shadow:0 0 25px var(--cyan),inset 0 0 25px #1ff4ff55}
   body.gang .title h1{background:linear-gradient(var(--jaune),#fff 45%,var(--cyan));-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 12px var(--cyan))}
   body.gang .gifts{border-color:var(--rose);box-shadow:0 0 18px var(--rose)}
-  #status{position:absolute;left:10px;bottom:6px;font:12px Arial,sans-serif;color:#fff6}
+  #status{position:absolute;left:30px;top:110px;font:900 26px Arial,sans-serif;padding:8px 18px;border-radius:20px;background:#c2163a;color:#fff;transition:opacity 1s}
+  #status.ok{background:#0d9e5c} #status.hide{opacity:0}
 </style>
 </head>
 <body>
@@ -180,7 +181,7 @@
     <div id="stamp"></div>
   </div>
   <div id="banner"></div>
-  <div id="status">TikFinity : connexion…</div>
+  <div id="status">… connexion à TikFinity</div>
 </div>
 <script src="voix.js"></script>
 <script>
@@ -414,10 +415,10 @@ function onLike(d){ const n=Math.max(1,+(d.likeCount||1)); S.likes+=n; likeAcc+=
 function onSocial(d){ const c=findClient(user(d).id); if(c){ c.bonus+=5; renderPass(); } }
 
 function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(connect,3000); return; }
-  ws.onopen=()=>$('status').textContent='TikFinity : connecté';
+  ws.onopen=()=>{ const st=$('status'); st.textContent='✔ TikFinity connecté'; st.className='ok'; setTimeout(()=>st.classList.add('hide'),15000); };
   ws.onmessage=e=>{ let o; try{o=JSON.parse(e.data);}catch(_){return;} const ev=(o.event||'').toLowerCase(), d=o.data||{};
     if(ev==='gift') onGift(d); else if(ev==='chat') onChat(d); else if(ev==='like') onLike(d); else if(ev==='follow'||ev==='share') onSocial(d); };
-  ws.onclose=()=>{ $('status').textContent='TikFinity : déconnecté (nouvel essai…)'; setTimeout(connect,3000); }; ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
+  ws.onclose=()=>{ const st=$('status'); st.className=''; st.textContent='✘ TikFinity non connecté : ouvre l’app TikFinity'; setTimeout(connect,3000); }; ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
 connect();
 
 /* ---------- tests : touches + ?demo=1 ---------- */
