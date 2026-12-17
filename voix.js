@@ -86,7 +86,7 @@ window.Voix = (() => {
   // phrase libre (pas de limite à 24 caractères comme les pseudos)
   // phrases pré-enregistrées avec une vraie voix (voix/videur/index.json : texte -> fichier)
   let manifest = null;
-  const manifestReady = fetch(BASE + 'videur/index.json').then(r => r.ok ? r.json() : {}).then(m => { manifest = m; }).catch(() => { manifest = {}; });
+  const manifestReady = fetch(BASE + 'videur/index.json?v=' + Date.now()).then(r => r.ok ? r.json() : {}).then(m => { manifest = m; }).catch(() => { manifest = {}; });
   async function sayText(txt) {
     await manifestReady;
     const f = manifest && manifest[String(txt || '').trim()];
