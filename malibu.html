@@ -296,12 +296,15 @@ const AC=()=>Voix.ctx();
 function tone(f,d,type='sine',v=.25,slide=0){ const a=AC(); if(!a) return; const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f;
   if(slide) o.frequency.exponentialRampToValueAtTime(slide,a.currentTime+d); g.gain.setValueAtTime(v,a.currentTime); g.gain.exponentialRampToValueAtTime(.001,a.currentTime+d);
   o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime+d); }
-const sfx={ stamp:()=>{tone(90,.25,'square',.35,40);}, ok:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.25,'triangle',.2),i*90));},
+const SONS=P.get('sons')==='1';          // bruitages coupés par défaut (?sons=1 pour les remettre)
+const VOIX_TOUT=P.get('voixtout')==='1';  // par défaut le videur ne parle que pour le verdict
+const sfx0={ stamp:()=>{tone(90,.25,'square',.35,40);}, ok:()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.25,'triangle',.2),i*90));},
   ko:()=>{tone(220,.5,'sawtooth',.18,110);}, pop:()=>tone(880,.12,'sine',.15,1320), party:()=>{[392,523,659,784,1046,1318].forEach((f,i)=>setTimeout(()=>tone(f,.3,'square',.12),i*110));} };
+const sfx=Object.fromEntries(Object.entries(sfx0).map(([k,f])=>[k,()=>{ if(SONS) f(); }]));
 
 /* ---------- musique d'ambiance années 80 (composée ici, sans droits) ----------
-   ?musique=0 pour couper, ?mvol=12 par défaut, monter à 30 ou baisser à 5 (%). Baisse toute seule quand le videur parle. */
-const MUSIC=P.get('musique')!=='0', MVOL=Math.min(1,Math.max(0,(+P.get('mvol')||12)/100))*0.35;
+   Coupée par défaut : ?musique=1 pour l'allumer, ?mvol=12 par défaut, monter à 30 ou baisser à 5 (%). Baisse toute seule quand le videur parle. */
+const MUSIC=P.get('musique')==='1', MVOL=Math.min(1,Math.max(0,(+P.get('mvol')||12)/100))*0.35;
 let mBus=null, mStep=0, mNext=0;
 const CH=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];          // La m – Fa – Do – Sol
 const hz=n=>440*Math.pow(2,(n-69)/12);
@@ -331,7 +334,7 @@ setInterval(musicTick,100);
 
 /* ---------- voix (file d'attente pour ne pas se couper) ---------- */
 const vq=[]; let speaking=false;
-function say(parts,prio){ if(Voix.mode==='off') return; if(prio) vq.unshift(parts); else { if(vq.length>4) vq.splice(0,vq.length-4); vq.push(parts); } pump(); }
+function say(parts,prio,verdict){ if(Voix.mode==='off'||(!verdict&&!VOIX_TOUT)) return; if(prio) vq.unshift(parts); else { if(vq.length>4) vq.splice(0,vq.length-4); vq.push(parts); } pump(); }
 function pump(){ if(speaking||!vq.length) return; speaking=true; Voix.say(vq.shift()).then(()=>{ speaking=false; setTimeout(pump,250); }); }
 Voix.preload(['bienvenue','merci','oh-la-la','incroyable','attention','et-voici']);
 
@@ -445,8 +448,8 @@ function decide(force){ if(!cur||deciding) return; deciding=true; const c=cur;
   stamp(ok?(c.vip?'vip':'ok'):'ko', ok?(c.vip?'VIP':THEME.ok):'RECALÉ');
   const b=$('bouncer'); b.classList.remove('nod','shake'); void b.getBoundingClientRect(); b.classList.add(ok?'nod':'shake');
   if(ok){ S.in++; pop('cIn'); setTimeout(sfx.ok,200); $('door').classList.add('open'); setTimeout(()=>$('door').classList.remove('open'),1500);
-    const j=juge(c), h=j.hits[Math.random()*j.hits.length|0]; const t=c.vip?'Pass VIP, entre !':c.quizMsg?c.quizMsg:h?h.oui:THEME.oui[Math.random()*THEME.oui.length|0]; bubble(t); say(['bienvenue',{nom:c.name}],true); leave(c,'inside'); }
-  else { S.out++; pop('cOut'); setTimeout(sfx.ko,200); const j=juge(c); const t=c.quizMsg?c.quizMsg:j.vide?THEME.vide:j.mal.length?j.mal[0].non:THEME.non[Math.random()*THEME.non.length|0]; bubble(t); say([{dire:c.quizMsg||t.startsWith('Aucun')?t:'Recalé ! '+t}],true); leave(c,'kicked'); }
+    const j=juge(c), h=j.hits[Math.random()*j.hits.length|0]; const t=c.vip?'Pass VIP, entre !':c.quizMsg?c.quizMsg:h?h.oui:THEME.oui[Math.random()*THEME.oui.length|0]; bubble(t); say(c.quizMsg?[{dire:c.quizMsg}]:['bienvenue',{nom:c.name}],true,true); leave(c,'inside'); }
+  else { S.out++; pop('cOut'); setTimeout(sfx.ko,200); const j=juge(c); const t=c.quizMsg?c.quizMsg:j.vide?THEME.vide:j.mal.length?j.mal[0].non:THEME.non[Math.random()*THEME.non.length|0]; bubble(t); say([{dire:c.quizMsg||t.startsWith('Aucun')?t:'Recalé ! '+t}],true,true); leave(c,'kicked'); }
   save(); counters();
   setTimeout(()=>{ cur=null; deciding=false; $('stamp').className=''; renderPass(); layout(); next(); }, c.q?4200:2600); }
 function enterNow(c,kind){ // fait entrer un client tout de suite (VIP, fête)
