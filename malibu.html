@@ -197,7 +197,7 @@
   <div id="status">… connexion à TikFinity</div>
 </div>
 <script src="voix.js?v=16"></script>
-<script src="figurines.js?v=2"></script>
+<script src="figurines.js?v=3"></script>
 <script>
 {
 /* =====================================================================
@@ -529,11 +529,11 @@ function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(con
   ws.onclose=()=>{ const st=$('status'); st.className=''; st.textContent='✘ TikFinity non connecté : ouvre l’app TikFinity'; setTimeout(connect,3000); }; ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
 connect();
 
-/* ---------- FIGURANTS d'ambiance (bots du jeu, badge violet 🎭, jamais présentés comme des viewers) ----------
+/* ---------- PERSONNAGES d'ambiance Deepman / Deepgirl (bots du jeu, badge violet 🎭, jamais présentés comme des viewers) ----------
    Quand la file est vide, des bots viennent jouer contre le videur pour que le jeu
    ne reste pas à l'arrêt. Ils ne comptent pas dans ENTRÉS / RECALÉS, n'envoient ni
    cadeaux ni likes ni messages de chat, et passent toujours APRÈS les vrais viewers.
-   Les figurants s'appellent « Deepman 1, 2… » ou « Deepgirl 1, 2… » (?botnom= / ?botnomf= pour changer) (personnages du jeu : pas de @, pas de photo, badge violet 🎭).
+   Ils s'appellent « Deepman 1, 2… » ou « Deepgirl 1, 2… » (?botnom= / ?botnomf= pour changer) (personnages du jeu : pas de @, pas de photo, badge violet 🎭).
    ?bots=0 = pas de bots · ?bots=N = N bots max en même temps (défaut 3)
    ?botattente=8 = secondes de file vide avant qu'un bot arrive · ?botniveau=60 = % de bonnes réponses */
 const BOTS=P.get('bots')==='0'?0:Math.min(6,Math.max(1,+P.get('bots')||3));

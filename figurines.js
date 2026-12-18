@@ -141,7 +141,7 @@ function videur(mode){
 }
 
 
-/* Personnage « réaliste » (proportions adultes, ombrages) pour les figurants Deepman / Deepgirl.
+/* Personnage « réaliste » (proportions adultes, ombrages) pour les personnages Deepman / Deepgirl.
    viewBox 120 x 250, pieds en bas. o = {seed, fem:true|false, mode} */
 function perso(o){
   o=o||{}; const seed=o.seed||'x', r=rng(seed+'|perso'), fem=!!o.fem, gang=o.mode==='gang';
