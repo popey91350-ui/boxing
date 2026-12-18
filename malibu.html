@@ -54,6 +54,7 @@
   /* figurines (?figurines=0 pour revenir aux anciens bonshommes) */
   .p .fig{position:absolute;left:0;top:0;width:120px;height:250px;transform-origin:50% 92%;animation:sway 1.8s ease-in-out infinite;filter:drop-shadow(0 0 10px #ff2fb355)}
   body.figs .p .tag{top:-34px}
+  .p .tag .botb,#pName .botb{display:inline-block;background:#7c4dff;color:#fff;border-radius:8px;padding:0 7px;margin-right:6px;font-size:.8em;vertical-align:middle;box-shadow:0 0 8px #7c4dffaa}
   @keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg) translateY(-6px)}}
   @keyframes bob{50%{transform:translateY(-8px)}}
   .p.inside{opacity:0;left:930px!important}
@@ -350,18 +351,19 @@ function banner(t,sub){ $('banner').innerHTML=`<div>${esc(t)}${sub?`<small>${esc
 function confetti(n=90){ for(let i=0;i<n;i++){ const c=document.createElement('i'); c.className='conf'; c.style.left=Math.random()*1080+'px';
   c.style.background=COLORS[i%COLORS.length]; c.style.animationDelay=Math.random()*1.2+'s'; c.style.animationDuration=2+Math.random()*2+'s'; stage.appendChild(c); setTimeout(()=>c.remove(),5000);} }
 function flashGift(k){ const e=$('g-'+k); if(!e) return; e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); }
-function counters(){ $('nIn').textContent=S.in; $('nOut').textContent=S.out; $('nQ').textContent=queue.length;
+function counters(){ $('nIn').textContent=S.in; $('nOut').textContent=S.out; $('nQ').textContent=queue.filter(c=>!c.bot).length;
   const p=Math.min(100,S.likes/LIKE_GOAL*100); $('lBar').style.width=p+'%'; $('lTxt').textContent=`${S.likes} / ${LIKE_GOAL} LIKES`; }
 
 // personnages dans la file (le 1er = au guichet, à droite)
 const sprites=new Map();
 const FIGS=P.get('figurines')!=='0'&&!!window.FIGURINE;
 if(FIGS){ document.body.classList.add('figs'); $('bouncer').innerHTML=FIGURINE.videur(MODE); }
+const tagName=c=>c.bot?`<span class="botb">🤖 BOT</span>${esc(c.name)}`:'@'+esc(c.name);
 function sprite(c){ let e=sprites.get(c.id); if(e) return e;
   e=document.createElement('div'); e.className='p bob'; e.style.left='-160px';
-  if(FIGS){ e.innerHTML=`<div class="tag">@${esc(c.name)}</div>`+FIGURINE.svg({seed:c.id,avatar:c.avatar,mode:MODE,color:c.color});
+  if(FIGS){ e.innerHTML=`<div class="tag">${tagName(c)}</div>`+FIGURINE.svg({seed:c.id,avatar:c.avatar,mode:MODE,color:c.color});
     e.querySelector('.fig').style.animationDelay=(-Math.random()*1.8)+'s'; $('queue').appendChild(e); sprites.set(c.id,e); return e; }
-  e.innerHTML=`<div class="tag">@${esc(c.name)}</div><div class="head"></div><div class="body" style="background:linear-gradient(${c.color},${c.color}88)"></div>`;
+  e.innerHTML=`<div class="tag">${tagName(c)}</div><div class="head"></div><div class="body" style="background:linear-gradient(${c.color},${c.color}88)"></div>`;
   if(c.avatar) e.querySelector('.head').style.backgroundImage=`url("${c.avatar.replace(/"/g,'%22')}")`;
   e.querySelector('.head').style.animationDelay=(Math.random()*1.4)+'s';
   $('queue').appendChild(e); sprites.set(c.id,e); return e; }
@@ -373,15 +375,15 @@ function leave(c,how){ const e=sprites.get(c.id); if(!e) return; sprites.delete(
 function renderPass(){ const ps=$('pass');
   if(!cur){ ps.classList.add('empty'); $('pName').textContent='—'; $('pReason').textContent=''; $('pPhoto').style.backgroundImage=''; $('pChance').textContent=''; $('pTime').textContent=''; $('pNext').textContent=''; return; }
   ps.classList.remove('empty'); ps.classList.toggle('quiz',!!cur.q); $('pNum').textContent='N° '+String(cur.num).padStart(4,'0');
-  $('pPhoto').style.backgroundImage=cur.avatar?`url("${cur.avatar.replace(/"/g,'%22')}")`:''; $('pName').textContent='@'+cur.name;
+  $('pPhoto').style.backgroundImage=cur.avatar?`url("${cur.avatar.replace(/"/g,'%22')}")`:''; $('pName').innerHTML=tagName(cur);
   if(cur.q){ $('pReason').textContent='❓ '+cur.q.q;
     $('pTags').innerHTML=cur.q.opts.map((o,i)=>`<b class="opt${cur.q.out.includes(i)?' gone':''}${deciding&&i===cur.q.good?' good':''}${deciding&&i===cur.q.rep&&i!==cur.q.good?' bad':''}">${L[i]}. ${esc(o.t)}</b>`).join('');
     $('pChance').textContent=cur.q.rep!=null?`Réponse : ${L[cur.q.rep]}`:'Réponds A, B ou C !';
-    $('pNext').textContent=queue[0]?`PROCHAIN : @${queue[0].name}`:''; return; }
+    $('pNext').textContent=queue[0]?`PROCHAIN : ${queue[0].bot?'BOT ':'@'}${queue[0].name}`:''; return; }
   $('pReason').textContent=cur.reason?`« ${cur.reason} »`:THEME.question;
   const j=juge(cur); $('pTags').innerHTML=j.vide?'<b class="no">✘ Aucun effort pour l’instant</b>':j.hits.map(h=>`<b class="yes">✔ ${esc(h.label)}</b>`).join('')+j.mal.map(m=>`<b class="no">✘ ${esc(m.label)}</b>`).join('');
   $('pChance').textContent=`🍀 ${chance(cur)} % de chance`;
-  $('pNext').textContent=queue[0]?`PROCHAIN : @${queue[0].name}`:''; }
+  $('pNext').textContent=queue[0]?`PROCHAIN : ${queue[0].bot?'BOT ':'@'}${queue[0].name}`:''; }
 setInterval(()=>{ if(cur&&!deciding){ const s=Math.max(0,Math.ceil((curEnd-Date.now())/1000)); $('pTime').textContent=`⏱ ${s} s`; if(Date.now()>=curEnd) decide(); } },200);
 
 /* ---------- QUIZ : questions du videur (1re réponse = la bonne) ----------
@@ -438,8 +440,9 @@ const allClients=()=>(cur?[cur]:[]).concat(queue);
 const findClient=id=>allClients().find(c=>c.id===id);
 function addClient(u,silent){ let c=findClient(u.id); if(c){ if(u.avatar&&!c.avatar) c.avatar=u.avatar; return c; }
   c={id:u.id,name:u.name,avatar:u.avatar,reason:'',texte:'',bonus:0,color:COLORS[(S.num+queue.length)%COLORS.length],num:0};
-  queue.push(c); layout(); pop('cQ'); sfx.pop();
-  if(!silent&&queue.length<=3) bubble(`@${c.name} fait la queue !`);
+  if(u.bot){ c.bot=true; queue.push(c); } else { const b=queue.findIndex(x=>x.bot); if(b>=0) queue.splice(b,0,c); else queue.push(c); }
+  layout(); pop('cQ'); sfx.pop();
+  if(!silent&&queue.length<=3) bubble(c.bot?`🤖 BOT ${c.name} fait la queue`:`@${c.name} fait la queue !`);
   next(); return c; }
 function next(){ if(cur||deciding||!queue.length) return;
   cur=queue.shift(); S.num++; cur.num=S.num; save(); curEnd=Date.now()+DECISION; layout(); renderPass();
@@ -456,14 +459,14 @@ function decide(force){ if(!cur||deciding) return; deciding=true; const c=cur;
     c.quizMsg=ok?t:t+' C’était : '+goodTxt+'.'; c.quizSay=ok?[{dire:t}]:[{dire:t},{dire:'C’était : '+goodTxt+'.'}]; }
   stamp(ok?(c.vip?'vip':'ok'):'ko', ok?(c.vip?'VIP':THEME.ok):'RECALÉ');
   const b=$('bouncer'); b.classList.remove('nod','shake'); void b.getBoundingClientRect(); b.classList.add(ok?'nod':'shake');
-  if(ok){ S.in++; pop('cIn'); setTimeout(sfx.ok,200); $('door').classList.add('open'); setTimeout(()=>$('door').classList.remove('open'),1500);
+  if(ok){ if(!c.bot){ S.in++; pop('cIn'); } setTimeout(sfx.ok,200); $('door').classList.add('open'); setTimeout(()=>$('door').classList.remove('open'),1500);
     const j=juge(c), h=j.hits[Math.random()*j.hits.length|0]; const t=c.vip?'Pass VIP, entre !':c.quizMsg?c.quizMsg:h?h.oui:THEME.oui[Math.random()*THEME.oui.length|0]; bubble(t); say(c.quizSay||[{dire:t}],true,true); leave(c,'inside'); }
-  else { S.out++; pop('cOut'); setTimeout(sfx.ko,200); const j=juge(c); const t=c.quizMsg?c.quizMsg:j.vide?THEME.vide:j.mal.length?j.mal[0].non:THEME.non[Math.random()*THEME.non.length|0]; bubble(t); say(c.quizSay||(t.startsWith('Aucun')?[{dire:t}]:[{dire:'Recalé !'},{dire:t}]),true,true); leave(c,'kicked'); }
+  else { if(!c.bot){ S.out++; pop('cOut'); } setTimeout(sfx.ko,200); const j=juge(c); const t=c.quizMsg?c.quizMsg:j.vide?THEME.vide:j.mal.length?j.mal[0].non:THEME.non[Math.random()*THEME.non.length|0]; bubble(t); say(c.quizSay||(t.startsWith('Aucun')?[{dire:t}]:[{dire:'Recalé !'},{dire:t}]),true,true); leave(c,'kicked'); }
   save(); counters();
   setTimeout(()=>{ cur=null; deciding=false; $('stamp').className=''; renderPass(); layout(); next(); }, c.q?4200:2600); }
 function enterNow(c,kind){ // fait entrer un client tout de suite (VIP, fête)
   if(c===cur){ if(kind==='vip') c.vip=true; decide(true); return; }
-  const i=queue.indexOf(c); if(i>=0) queue.splice(i,1); S.in++; pop('cIn'); leave(c,'inside'); save(); layout(); }
+  const i=queue.indexOf(c); if(i>=0) queue.splice(i,1); if(!c.bot){ S.in++; pop('cIn'); } leave(c,'inside'); save(); layout(); }
 
 /* ---------- actions ---------- */
 function act(k,u,n=1,coins=1){
@@ -523,6 +526,31 @@ function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(con
     if(ev==='gift') onGift(d); else if(ev==='chat') onChat(d); else if(ev==='like') onLike(d); else if(ev==='follow'||ev==='share') onSocial(d); };
   ws.onclose=()=>{ const st=$('status'); st.className=''; st.textContent='✘ TikFinity non connecté : ouvre l’app TikFinity'; setTimeout(connect,3000); }; ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
 connect();
+
+/* ---------- BOTS d'ambiance (clairement marqués « BOT ») ----------
+   Quand la file est vide, des bots viennent jouer contre le videur pour que le jeu
+   ne reste pas à l'arrêt. Ils ne comptent pas dans ENTRÉS / RECALÉS, n'envoient ni
+   cadeaux ni likes ni messages de chat, et passent toujours APRÈS les vrais viewers.
+   ?bots=0 = pas de bots · ?bots=N = N bots max en même temps (défaut 1)
+   ?botattente=8 = secondes de file vide avant qu'un bot arrive · ?botniveau=60 = % de bonnes réponses */
+const BOTS=P.get('bots')==='0'?0:Math.min(4,Math.max(1,+P.get('bots')||1));
+const BOT_WAIT=Math.max(2,+P.get('botattente')||8)*1000, BOT_LVL=Math.min(100,Math.max(0,P.has('botniveau')?+P.get('botniveau'):60));
+const BOT_NAMES=['Neon','Disco','Flamingo','Palmier','Synthé','Laser','Cassette','Vinyle','Jukebox','Turbo','Sunset','Miami'];
+const BOT_REASONS=MODE==='gang'?['Blouson en cuir, je suis loyal','J’ai fait des go fast, sang froid','Je sais conduire vite','Je balance jamais, famille','En jogging mais motivé']
+  :['Costard blanc et mocassins','Je viens avec mes potes','Je connais le DJ','Chemise à fleurs et lunettes','En survêt, ça passe ?'];
+let botN=0, emptySince=Date.now();
+function botAnswer(c){ // le bot « répond » au videur (affiché sur le pass, pas dans le chat)
+  if(cur!==c||deciding) return;
+  if(c.q){ if(c.q.rep!=null) return; const ok=Math.random()*100<BOT_LVL, left=[0,1,2].filter(i=>!c.q.out.includes(i)&&i!==c.q.good);
+    c.q.rep=ok||!left.length?c.q.good:left[Math.random()*left.length|0]; renderPass(); bubble(`🤖 BOT ${c.name} répond ${L[c.q.rep]}…`); setTimeout(decide,1500); return; }
+  const t=BOT_REASONS[Math.random()*BOT_REASONS.length|0]; c.reason=t; c.texte=t; renderPass(); }
+if(BOTS){
+  setInterval(()=>{ const real=allClients().some(c=>!c.bot), nb=allClients().filter(c=>c.bot).length;
+    if(real) emptySince=Date.now();
+    if(real||nb>=BOTS||Date.now()-emptySince<BOT_WAIT) return;
+    const n=BOT_NAMES[botN++%BOT_NAMES.length]; addClient({id:'bot:'+n+':'+botN,name:n,avatar:null,bot:true}); emptySince=Date.now(); },1000);
+  setInterval(()=>{ if(cur&&cur.bot&&!deciding&&!cur.botT){ const me=cur; me.botT=setTimeout(()=>botAnswer(me),3000+Math.random()*Math.max(1000,DECISION-8000)); } },500);
+}
 
 /* ---------- tests : touches + ?demo=1 ---------- */
 const N=['Lea_75','MaxRider','Sofiane','Ines.bzh','Tom_TTV','Yasmine','Kevin16','Cecile','Rayan','nono.lng'];
