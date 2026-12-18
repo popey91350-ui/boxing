@@ -140,5 +140,71 @@ function videur(mode){
   <circle cx="115" cy="57" r="53" fill="url(#vds)"/><ellipse cx="88" cy="22" rx="16" ry="7" fill="#fff" opacity=".3" transform="rotate(-28 88 22)"/>`;
 }
 
-window.FIGURINE={svg,videur,hash};
+
+/* Personnage « réaliste » (proportions adultes, ombrages) pour les figurants Deepman / Deepgirl.
+   viewBox 120 x 250, pieds en bas. o = {seed, fem:true|false, mode} */
+function perso(o){
+  o=o||{}; const seed=o.seed||'x', r=rng(seed+'|perso'), fem=!!o.fem, gang=o.mode==='gang';
+  const id='q'+(hash(seed)%1e9)+'_'+(Math.random()*1e6|0);
+  const skin=pick(r,SKIN), sk2=shade(skin,.78), hair=pick(r,['#1b1210','#2e1a10','#5a3216','#8a5a2b','#c98d3a','#e6c36b','#3b2417']);
+  const lips=fem?pick(r,['#c2185b','#d81b60','#b03a48','#e0566e']):shade(skin,.7);
+  const shades=r()<(gang?.6:.4), chain=r()<(gang?.8:.3);
+  const MEN=gang?[['#1d1d26','#2b2b3a','cuir'],['#3e2a1e','#1d1d26','cuir'],['#26262e','#26262e','costume'],['#f5f0e6','#3a5a8a','debardeur'],['#7a1f2b','#15151c','chemise']]
+              :[['#ffb3d9','#ffb3d9','costume'],['#9ee8ff','#9ee8ff','costume'],['#f5f0e6','#f5f0e6','costume'],['#ff8a3d','#f5f0e6','chemise'],['#1ff4ff','#ffffff','chemise'],['#b388ff','#2b2b3a','chemise']];
+  const WOM=gang?[['#15151c','cuir'],['#7a1f2b','robe'],['#1d1d26','robe']]:[['#ff2fb3','robe'],['#ffd23f','robe'],['#d32f2f','robe'],['#7c4dff','combi'],['#1ff4ff','robe']];
+  const h=[`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 250" class="fig perso">`,
+  `<defs><linearGradient id="${id}l" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+   <radialGradient id="${id}f" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="${shade(skin,1.08)}"/><stop offset=".7" stop-color="${skin}"/><stop offset="1" stop-color="${sk2}"/></radialGradient></defs>`,
+  `<ellipse cx="60" cy="244" rx="30" ry="5" fill="#000" opacity=".45"/>`];
+  const L=`url(#${id}l)`;
+  if(fem && !(gang&&r()<.3)){ // cheveux longs derrière
+    h.push(`<path d="M41 34q-4 34 2 62q17 8 34 0q6-28 2-62z" fill="${hair}"/>`); }
+  if(fem){
+    const [col,kind]=pick(r,WOM);
+    // jambes + talons
+    h.push(`<path d="M50 160l-2 74h7l3-74zM66 160l2 74h-7l-3-74z" fill="${kind==='combi'?col:skin}"/><path d="M50 160l-2 74h7l3-74zM66 160l2 74h-7l-3-74z" fill="${L}"/>`);
+    h.push(`<path d="M45 234h12l1 6h-14zM60 234h12l2 6h-14z" fill="${pick(r,['#111','#c9a227','#ff2fb3','#fff'])}"/>`);
+    // bras
+    h.push(`<path d="M42 70q-8 4-9 30l-2 34q3 4 6 0l4-32 5-22z" fill="${skin}"/><path d="M78 70q8 4 9 30l2 34q-3 4-6 0l-4-32-5-22z" fill="${skin}"/>`);
+    // robe / tenue
+    if(kind==='cuir') h.push(`<path d="M44 68q16-6 32 0l2 56H42z" fill="${col}"/><path d="M42 122h36l4 42H38z" fill="#2b2b3a"/><path d="M42 68l-8 6-2 40 8 2zM78 68l8 6 2 40-8 2z" fill="${col}"/>`);
+    else if(kind==='combi') h.push(`<path d="M44 68q16-6 32 0l3 60-4 34H45l-4-34z" fill="${col}"/><rect x="42" y="118" width="36" height="5" fill="#ffd23f"/>`);
+    else h.push(`<path d="M45 66q15-4 30 0l3 50 10 48q-28 8-56 0l10-48z" fill="${col}"/>`);
+    h.push(`<path d="M45 66q15-4 30 0l3 50 10 48q-28 8-56 0l10-48z" fill="${L}" opacity="${kind==='robe'?1:.6}"/>`);
+    if(kind==='robe') for(let i=0;i<14;i++) h.push(`<circle cx="${42+r()*36|0}" cy="${70+r()*90|0}" r="1.1" fill="#fff" opacity=".7"/>`);
+  } else {
+    const [top,bot,kind]=pick(r,MEN);
+    // jambes + chaussures
+    h.push(`<path d="M44 128l1 106h13l2-90 2 90h13l1-106z" fill="${bot}"/><path d="M44 128l1 106h13l2-90 2 90h13l1-106z" fill="${L}"/>`);
+    h.push(`<path d="M43 233h16v7H40q0-6 3-7zM61 233h16q3 1 3 7H61z" fill="${kind==='costume'&&top==='#f5f0e6'?'#f5f0e6':'#1a1a1a'}"/>`);
+    // bras (manches)
+    const sl=kind==='debardeur'?skin:top;
+    h.push(`<path d="M38 66q-8 4-9 30l-2 36q4 5 8 0l3-34 6-24z" fill="${sl}"/><path d="M82 66q8 4 9 30l2 36q-4 5-8 0l-3-34-6-24z" fill="${sl}"/>`);
+    h.push(`<circle cx="31" cy="135" r="5" fill="${skin}"/><circle cx="89" cy="135" r="5" fill="${skin}"/>`);
+    // torse
+    h.push(`<path d="M40 64q20-8 40 0l-2 66H42z" fill="${top}"/>`);
+    if(kind==='costume') h.push(`<path d="M54 62l6 30 6-30z" fill="${gang?'#fff':pick(r,['#fff','#1ff4ff','#111'])}"/><path d="M50 62l10 40-6 2-8-38zM70 62l-10 40 6 2 8-38z" fill="${shade(top,.82)}"/>`);
+    if(kind==='chemise') for(let i=0;i<10;i++) h.push(`<circle cx="${44+r()*32|0}" cy="${70+r()*56|0}" r="2.4" fill="#fff" opacity=".55"/>`);
+    if(kind==='cuir') h.push(`<path d="M60 62v68" stroke="#888" stroke-width="1.5"/><path d="M50 62l8 18-4 2zM70 62l-8 18 4 2z" fill="${shade(top,1.4)}"/>`);
+    if(kind==='debardeur') h.push(`<path d="M50 62q10 10 20 0" fill="${skin}"/>`);
+    h.push(`<path d="M40 64q20-8 40 0l-2 66H42z" fill="${L}"/><rect x="42" y="124" width="36" height="5" fill="#111" opacity=".7"/>`);
+  }
+  // cou + tête
+  h.push(`<path d="M54 50h12v14q-6 4-12 0z" fill="${sk2}"/>`);
+  h.push(`<ellipse cx="60" cy="38" rx="13.5" ry="16.5" fill="url(#${id}f)"/>`);
+  h.push(`<ellipse cx="46.5" cy="40" rx="2.2" ry="3.6" fill="${sk2}"/><ellipse cx="73.5" cy="40" rx="2.2" ry="3.6" fill="${sk2}"/>`);
+  if(shades) h.push(`<path d="M48 34h10l-1 6q-4 2-8 0zM62 34h10l-1 6q-4 2-8 0z" fill="#0b0b0f"/><path d="M58 35h4" stroke="#0b0b0f" stroke-width="1.5"/>`);
+  else h.push(`<path d="M49 32q4-2 8 0M63 32q4-2 8 0" stroke="${shade(hair,.8)}" stroke-width="1.4" fill="none"/><ellipse cx="53.5" cy="37" rx="2.4" ry="1.5" fill="#fff"/><ellipse cx="66.5" cy="37" rx="2.4" ry="1.5" fill="#fff"/><circle cx="53.6" cy="37" r="1.2" fill="#2a1a10"/><circle cx="66.6" cy="37" r="1.2" fill="#2a1a10"/>`);
+  h.push(`<path d="M60 38q-1 6-2 8q2 1 4 0" stroke="${sk2}" stroke-width="1.1" fill="none"/>`);
+  h.push(fem?`<path d="M55.5 49q4.5-2 9 0q-4.5 3.5-9 0z" fill="${lips}"/>`:`<path d="M56 49.5q4 1.5 8 0" stroke="${lips}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`);
+  if(!fem&&r()<.4) h.push(`<path d="M50 44q10 16 20 0q-2 12-10 12t-10-12z" fill="${hair}" opacity=".75"/>`);
+  // cheveux devant
+  h.push(fem?`<path d="M46 40q-2-20 14-22q16 2 14 22q-4-12-14-14q-8 2-14 14z" fill="${hair}"/>`
+            :pick(r,[`<path d="M46.5 34q0-14 13.5-14t13.5 14q-4-8-13.5-8t-13.5 8z" fill="${hair}"/>`,`<path d="M46 36q-2-18 14-18q16 0 14 18q-2-6-6-8q-8 4-16 0q-4 2-6 8z" fill="${hair}"/>`,`<path d="M47 30q2-10 13-10t13 10z" fill="${hair}"/>`]));
+  if(chain) h.push(`<path d="M52 62q8 10 16 0" stroke="#ffd23f" stroke-width="1.8" fill="none"/>`);
+  if(fem) h.push(`<circle cx="46.5" cy="46" r="2" fill="none" stroke="#ffd23f" stroke-width="1"/><circle cx="73.5" cy="46" r="2" fill="none" stroke="#ffd23f" stroke-width="1"/>`);
+  h.push('</svg>'); return h.join('');
+}
+
+window.FIGURINE={svg,videur,perso,hash};
 })();

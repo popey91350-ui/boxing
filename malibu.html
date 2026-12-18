@@ -363,7 +363,7 @@ if(FIGS){ document.body.classList.add('figs'); $('bouncer').innerHTML=FIGURINE.v
 const tagName=c=>c.bot?`<span class="botb">🎭 ${esc(c.name)}</span>`:'@'+esc(c.name);
 function sprite(c){ let e=sprites.get(c.id); if(e) return e;
   e=document.createElement('div'); e.className='p bob'; e.style.left='-160px';
-  if(FIGS){ e.innerHTML=`<div class="tag">${tagName(c)}</div>`+FIGURINE.svg({seed:c.id,avatar:c.avatar,mode:MODE,color:c.color,fem:c.fem});
+  if(FIGS){ e.innerHTML=`<div class="tag">${tagName(c)}</div>`+(c.bot&&FIGURINE.perso?FIGURINE.perso({seed:c.id,mode:MODE,fem:c.fem}):FIGURINE.svg({seed:c.id,avatar:c.avatar,mode:MODE,color:c.color,fem:c.fem}));
     e.querySelector('.fig').style.animationDelay=(-Math.random()*1.8)+'s'; $('queue').appendChild(e); sprites.set(c.id,e); return e; }
   e.innerHTML=`<div class="tag">${tagName(c)}</div><div class="head"></div><div class="body" style="background:linear-gradient(${c.color},${c.color}88)"></div>`;
   if(c.avatar) e.querySelector('.head').style.backgroundImage=`url("${c.avatar.replace(/"/g,'%22')}")`;
