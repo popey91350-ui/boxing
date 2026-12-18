@@ -49,7 +49,9 @@ function motif(id,kind,col){
 function svg(o){
   o=o||{}; const seed=o.seed||'x', r=rng(seed+'|fig'), mode=o.mode==='gang'?'gang':'malibu';
   const id='f'+(hash(seed+mode)%1e9)+'_'+(Math.random()*1e6|0);
-  const skin=pick(r,SKIN), hair=pick(r,HAIR), out=pick(r,OUTFITS[mode]);
+  const fem=o.fem===true?true:o.fem===false?false:null; // forcer fille / garçon (sinon au hasard)
+  const outs=fem===null?OUTFITS[mode]:OUTFITS[mode].filter(x=>(x[3]==='paillettes')===fem);
+  const skin=pick(r,SKIN), hair=pick(r,HAIR), out=pick(r,outs.length?outs:OUTFITS[mode]);
   const [, top, bottom, kind]=out; const dress=kind==='paillettes';
   const glasses=r()<.55, chain=mode==='gang'?r()<.8:r()<.3, hat=r()<(mode==='gang'?.35:.25);
   const base=o.color||'#ff2fb3';
@@ -86,7 +88,7 @@ function svg(o){
   h.push(`<rect x="52" y="92" width="16" height="14" rx="5" fill="${shade(skin,.9)}"/>`);
   {
     // visage dessiné
-    const hs=r()*3|0;
+    let hs=r()*3|0; if(fem===true) hs=1; else if(fem===false&&hs===1) hs=0;
     h.push(`<circle cx="60" cy="62" r="38" fill="${skin}"/>`);
     if(hs===0) h.push(`<path d="M22 60q0-40 38-40t38 40q-8-18-38-20q-30 2-38 20z" fill="${hair}"/>`);
     if(hs===1) h.push(`<path d="M22 66q-4-46 38-46t38 46q-2-10-6-14q-10-8-32-8t-32 8q-4 4-6 14z" fill="${hair}"/><path d="M22 60q-6 30 6 44l6-30zM98 60q6 30-6 44l-6-30z" fill="${hair}"/>`);
