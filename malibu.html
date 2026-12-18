@@ -55,6 +55,8 @@
   .p .fig{position:absolute;left:0;top:0;width:120px;height:250px;transform-origin:50% 92%;animation:sway 1.8s ease-in-out infinite;filter:drop-shadow(0 0 10px #ff2fb355)}
   body.figs .p .tag{top:-34px}
   .p .tag .botb,#pName .botb{display:inline-block;background:#7c4dff;color:#fff;border-radius:8px;padding:0 7px;margin-right:6px;font-size:.8em;vertical-align:middle;box-shadow:0 0 8px #7c4dffaa}
+  #pName .botb{font-size:.9em}
+  #pName br{display:none}
   @keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg) translateY(-6px)}}
   @keyframes bob{50%{transform:translateY(-8px)}}
   .p.inside{opacity:0;left:930px!important}
@@ -358,10 +360,10 @@ function counters(){ $('nIn').textContent=S.in; $('nOut').textContent=S.out; $('
 const sprites=new Map();
 const FIGS=P.get('figurines')!=='0'&&!!window.FIGURINE;
 if(FIGS){ document.body.classList.add('figs'); $('bouncer').innerHTML=FIGURINE.videur(MODE); }
-const tagName=c=>c.bot?`<span class="botb">🎭 FIGURANT</span>`:'@'+esc(c.name);
+const tagName=c=>c.bot?`<span class="botb">🎭 ${esc(c.name)}</span>`:'@'+esc(c.name);
 function sprite(c){ let e=sprites.get(c.id); if(e) return e;
   e=document.createElement('div'); e.className='p bob'; e.style.left='-160px';
-  if(FIGS){ e.innerHTML=`<div class="tag">${tagName(c)}</div>`+FIGURINE.svg({seed:c.id,avatar:c.avatar,mode:MODE,color:c.color});
+  if(FIGS){ e.innerHTML=`<div class="tag">${tagName(c)}</div>`+(c.bot&&FIGURINE.perso?FIGURINE.perso({seed:c.id,mode:MODE,fem:c.fem}):FIGURINE.svg({seed:c.id,avatar:c.avatar,mode:MODE,color:c.color,fem:c.fem}));
     e.querySelector('.fig').style.animationDelay=(-Math.random()*1.8)+'s'; $('queue').appendChild(e); sprites.set(c.id,e); return e; }
   e.innerHTML=`<div class="tag">${tagName(c)}</div><div class="head"></div><div class="body" style="background:linear-gradient(${c.color},${c.color}88)"></div>`;
   if(c.avatar) e.querySelector('.head').style.backgroundImage=`url("${c.avatar.replace(/"/g,'%22')}")`;
@@ -379,11 +381,11 @@ function renderPass(){ const ps=$('pass');
   if(cur.q){ $('pReason').textContent='❓ '+cur.q.q;
     $('pTags').innerHTML=cur.q.opts.map((o,i)=>`<b class="opt${cur.q.out.includes(i)?' gone':''}${deciding&&i===cur.q.good?' good':''}${deciding&&i===cur.q.rep&&i!==cur.q.good?' bad':''}">${L[i]}. ${esc(o.t)}</b>`).join('');
     $('pChance').textContent=cur.q.rep!=null?`Réponse : ${L[cur.q.rep]}`:'Réponds A, B ou C !';
-    $('pNext').textContent=queue[0]?`PROCHAIN : ${queue[0].bot?'un figurant':'@'+queue[0].name}`:''; return; }
+    $('pNext').textContent=queue[0]?`PROCHAIN : ${queue[0].bot?queue[0].name:'@'+queue[0].name}`:''; return; }
   $('pReason').textContent=cur.reason?`« ${cur.reason} »`:THEME.question;
   const j=juge(cur); $('pTags').innerHTML=j.vide?'<b class="no">✘ Aucun effort pour l’instant</b>':j.hits.map(h=>`<b class="yes">✔ ${esc(h.label)}</b>`).join('')+j.mal.map(m=>`<b class="no">✘ ${esc(m.label)}</b>`).join('');
   $('pChance').textContent=`🍀 ${chance(cur)} % de chance`;
-  $('pNext').textContent=queue[0]?`PROCHAIN : ${queue[0].bot?'un figurant':'@'+queue[0].name}`:''; }
+  $('pNext').textContent=queue[0]?`PROCHAIN : ${queue[0].bot?queue[0].name:'@'+queue[0].name}`:''; }
 setInterval(()=>{ if(cur&&!deciding){ const s=Math.max(0,Math.ceil((curEnd-Date.now())/1000)); $('pTime').textContent=`⏱ ${s} s`; if(Date.now()>=curEnd) decide(); } },200);
 
 /* ---------- QUIZ : questions du videur (1re réponse = la bonne) ----------
@@ -440,9 +442,9 @@ const allClients=()=>(cur?[cur]:[]).concat(queue);
 const findClient=id=>allClients().find(c=>c.id===id);
 function addClient(u,silent){ let c=findClient(u.id); if(c){ if(u.avatar&&!c.avatar) c.avatar=u.avatar; return c; }
   c={id:u.id,name:u.name,avatar:u.avatar,reason:'',texte:'',bonus:0,color:COLORS[(S.num+queue.length)%COLORS.length],num:0};
-  if(u.bot){ c.bot=true; queue.push(c); } else { const b=queue.findIndex(x=>x.bot); if(b>=0) queue.splice(b,0,c); else queue.push(c); }
+  if(u.bot){ c.bot=true; c.fem=u.fem; queue.push(c); } else { const b=queue.findIndex(x=>x.bot); if(b>=0) queue.splice(b,0,c); else queue.push(c); }
   layout(); pop('cQ'); sfx.pop();
-  if(!silent&&queue.length<=3) bubble(c.bot?`🎭 Un figurant fait la queue`:`@${c.name} fait la queue !`);
+  if(!silent&&queue.length<=3) bubble(c.bot?`🎭 ${c.name} fait la queue`:`@${c.name} fait la queue !`);
   next(); return c; }
 function next(){ if(cur||deciding||!queue.length) return;
   cur=queue.shift(); S.num++; cur.num=S.num; save(); curEnd=Date.now()+DECISION; layout(); renderPass();
@@ -527,28 +529,29 @@ function connect(){ let ws; try{ ws=new WebSocket(WS); }catch(e){ setTimeout(con
   ws.onclose=()=>{ const st=$('status'); st.className=''; st.textContent='✘ TikFinity non connecté : ouvre l’app TikFinity'; setTimeout(connect,3000); }; ws.onerror=()=>{ try{ws.close();}catch(_){} }; }
 connect();
 
-/* ---------- FIGURANTS d'ambiance (bots, clairement marqués « FIGURANT ») ----------
+/* ---------- FIGURANTS d'ambiance (bots du jeu, badge violet 🎭, jamais présentés comme des viewers) ----------
    Quand la file est vide, des bots viennent jouer contre le videur pour que le jeu
    ne reste pas à l'arrêt. Ils ne comptent pas dans ENTRÉS / RECALÉS, n'envoient ni
    cadeaux ni likes ni messages de chat, et passent toujours APRÈS les vrais viewers.
-   Les figurants n'ont pas de nom, juste l'étiquette « 🎭 FIGURANT ».
+   Les figurants s'appellent « Deepman 1, 2… » ou « Deepgirl 1, 2… » (?botnom= / ?botnomf= pour changer) (personnages du jeu : pas de @, pas de photo, badge violet 🎭).
    ?bots=0 = pas de bots · ?bots=N = N bots max en même temps (défaut 3)
    ?botattente=8 = secondes de file vide avant qu'un bot arrive · ?botniveau=60 = % de bonnes réponses */
 const BOTS=P.get('bots')==='0'?0:Math.min(6,Math.max(1,+P.get('bots')||3));
 const BOT_WAIT=Math.max(2,+P.get('botattente')||8)*1000, BOT_LVL=Math.min(100,Math.max(0,P.has('botniveau')?+P.get('botniveau'):60));
 const BOT_REASONS=MODE==='gang'?['Blouson en cuir, je suis loyal','J’ai fait des go fast, sang froid','Je sais conduire vite','Je balance jamais, famille','En jogging mais motivé']
   :['Costard blanc et mocassins','Je viens avec mes potes','Je connais le DJ','Chemise à fleurs et lunettes','En survêt, ça passe ?'];
-let botN=0, emptySince=Date.now();
+const BOT_NOM=(P.get('botnom')||'Deepman').slice(0,14), BOT_NOMF=(P.get('botnomf')||'Deepgirl').slice(0,14);
+let botN=0, botF=0, emptySince=Date.now();
 function botAnswer(c){ // le bot « répond » au videur (affiché sur le pass, pas dans le chat)
   if(cur!==c||deciding) return;
   if(c.q){ if(c.q.rep!=null) return; const ok=Math.random()*100<BOT_LVL, left=[0,1,2].filter(i=>!c.q.out.includes(i)&&i!==c.q.good);
-    c.q.rep=ok||!left.length?c.q.good:left[Math.random()*left.length|0]; renderPass(); bubble(`🎭 Le figurant répond ${L[c.q.rep]}…`); setTimeout(decide,1500); return; }
+    c.q.rep=ok||!left.length?c.q.good:left[Math.random()*left.length|0]; renderPass(); bubble(`🎭 ${c.name} répond ${L[c.q.rep]}…`); setTimeout(decide,1500); return; }
   const t=BOT_REASONS[Math.random()*BOT_REASONS.length|0]; c.reason=t; c.texte=t; renderPass(); }
 if(BOTS){
   setInterval(()=>{ const real=allClients().some(c=>!c.bot), nb=allClients().filter(c=>c.bot).length;
     if(real) emptySince=Date.now();
     if(real||nb>=BOTS||Date.now()-emptySince<(nb?3000:BOT_WAIT)) return;
-    botN=botN%99+1; addClient({id:'bot:'+botN+':'+Date.now(),name:'Figurant',avatar:null,bot:true}); emptySince=Date.now(); },1000);
+    const fem=Math.random()<.5, k=fem?(botF=botF%99+1):(botN=botN%99+1); const c=addClient({id:'bot:'+(fem?'f':'m')+k+':'+Date.now(),name:(fem?BOT_NOMF:BOT_NOM)+' '+k,avatar:null,bot:true,fem}); emptySince=Date.now(); },1000);
   setInterval(()=>{ if(cur&&cur.bot&&!deciding&&!cur.botT){ const me=cur; me.botT=setTimeout(()=>botAnswer(me),3000+Math.random()*Math.max(1000,DECISION-8000)); } },500);
 }
 
